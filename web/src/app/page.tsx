@@ -1,5 +1,7 @@
 "use client";
 
+import { Activity, FileLock2, ShieldCheck } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useAccount, useReadContract } from "wagmi";
@@ -11,18 +13,30 @@ export default function HomePage() {
 
   const { data: adminAddress } = useReadContract({
     abi: MEDI_CHAIN_ABI,
-    address: CONTRACT_ADDRESS as `0x${string}`,
+    address: CONTRACT_ADDRESS,
     functionName: "admin",
   });
 
   const { data: isDoctor } = useReadContract({
     abi: MEDI_CHAIN_ABI,
-    address: CONTRACT_ADDRESS as `0x${string}`,
+    address: CONTRACT_ADDRESS,
     functionName: "verifiedDoctors",
     args: address ? [address] : undefined,
     query: {
-      enabled: !!address,
+      enabled: Boolean(address),
     },
+  });
+
+  const { data: recordsCount } = useReadContract({
+    abi: MEDI_CHAIN_ABI,
+    address: CONTRACT_ADDRESS,
+    functionName: "getRecordsCount",
+  });
+
+  const { data: accessLogsCount } = useReadContract({
+    abi: MEDI_CHAIN_ABI,
+    address: CONTRACT_ADDRESS,
+    functionName: "getAccessLogsCount",
   });
 
   useEffect(() => {
@@ -58,6 +72,7 @@ export default function HomePage() {
           <path d="M11 2a2 2 0 0 0-2 2v5H4a2 2 0 0 0-2 2v2c0 1.1.9 2 2 2h5v5c0 1.1.9 2 2 2h2a2 2 0 0 0 2-2v-5h5a2 2 0 0 0 2-2v-2a2 2 0 0 0-2-2h-5V4a2 2 0 0 0-2-2h-2z" />
         </svg>
       </div>
+
       <div className="space-y-4">
         <h2 className="text-4xl md:text-5xl font-extrabold text-zinc-100 tracking-tight">
           Secure. Decentralized. <span className="text-cyan-400">Yours.</span>
@@ -66,6 +81,48 @@ export default function HomePage() {
           MediChain gives you full control over your medical records. Your data
           is encrypted by your wallet and stored on IPFS.
         </p>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 w-full">
+        <div className="p-4 bg-zinc-900/40 border border-zinc-800 rounded-xl flex items-center gap-3 text-left">
+          <div className="p-2.5 bg-cyan-950/60 border border-cyan-800/50 rounded-lg text-cyan-400">
+            <FileLock2 size={18} />
+          </div>
+          <div>
+            <p className="text-xs text-zinc-500 font-semibold uppercase tracking-wider">
+              Encrypted Records
+            </p>
+            <p className="text-lg font-bold text-zinc-100">
+              {recordsCount !== undefined ? recordsCount.toString() : "—"}
+            </p>
+          </div>
+        </div>
+        <div className="p-4 bg-zinc-900/40 border border-zinc-800 rounded-xl flex items-center gap-3 text-left">
+          <div className="p-2.5 bg-emerald-950/60 border border-emerald-800/50 rounded-lg text-emerald-400">
+            <Activity size={18} />
+          </div>
+          <div>
+            <p className="text-xs text-zinc-500 font-semibold uppercase tracking-wider">
+              Audited Accesses
+            </p>
+            <p className="text-lg font-bold text-zinc-100">
+              {accessLogsCount !== undefined ? accessLogsCount.toString() : "—"}
+            </p>
+          </div>
+        </div>
+        <div className="p-4 bg-zinc-900/40 border border-zinc-800 rounded-xl flex items-center gap-3 text-left">
+          <div className="p-2.5 bg-amber-950/60 border border-amber-800/50 rounded-lg text-amber-400">
+            <ShieldCheck size={18} />
+          </div>
+          <div>
+            <p className="text-xs text-zinc-500 font-semibold uppercase tracking-wider">
+              Security Standard
+            </p>
+            <p className="text-sm font-bold text-zinc-100">
+              AES-256 + SHA-256
+            </p>
+          </div>
+        </div>
       </div>
 
       {!isConnected ? (
@@ -102,27 +159,41 @@ export default function HomePage() {
             </p>
           </div>
           <button
+            type="button"
             disabled
             className="w-full px-6 py-3 bg-zinc-800 text-zinc-400 border border-zinc-700/50 rounded-lg animate-pulse font-medium"
           >
-            Redirecting...
+            Redirecting to your portal...
           </button>
         </div>
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 w-full pt-10 border-t border-zinc-800/50">
         {[
-          { title: "Patient", desc: "Manage your records & permissions" },
-          { title: "Doctor", desc: "Access records shared with you" },
-          { title: "Admin", desc: "Whitelist official doctor wallets" },
+          {
+            href: "/patient",
+            title: "Patient",
+            desc: "Manage your records & permissions",
+          },
+          {
+            href: "/doctor",
+            title: "Doctor",
+            desc: "Access records shared with you",
+          },
+          {
+            href: "/admin",
+            title: "Admin",
+            desc: "Whitelist official doctor wallets",
+          },
         ].map((role) => (
-          <div
+          <Link
             key={role.title}
-            className="p-6 bg-zinc-900/30 border border-zinc-800/80 hover:bg-zinc-900/80 transition-colors rounded-2xl text-left"
+            href={role.href}
+            className="p-6 bg-zinc-900/30 border border-zinc-800/80 hover:bg-zinc-900/80 hover:border-cyan-500/40 transition-all rounded-2xl text-left"
           >
             <h3 className="font-bold text-zinc-200 mb-2">{role.title}</h3>
             <p className="text-sm text-zinc-500 leading-relaxed">{role.desc}</p>
-          </div>
+          </Link>
         ))}
       </div>
     </div>

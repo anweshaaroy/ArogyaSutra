@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
 import "./globals.css";
+import { NavbarLinks } from "@/components/NavbarLinks";
 import { WalletConnectButton } from "@/components/WalletConnectButton";
 import { Web3Provider } from "@/components/Web3Provider";
 
@@ -47,26 +48,7 @@ export default function RootLayout({
                     </h1>
                   </Link>
 
-                  <nav className="flex items-center gap-4 sm:gap-6 text-sm font-medium text-zinc-400">
-                    <Link
-                      href="/patient"
-                      className="hover:text-cyan-400 transition-colors"
-                    >
-                      Patient
-                    </Link>
-                    <Link
-                      href="/doctor"
-                      className="hover:text-cyan-400 transition-colors"
-                    >
-                      Doctor
-                    </Link>
-                    <Link
-                      href="/admin"
-                      className="hover:text-cyan-400 transition-colors"
-                    >
-                      Admin
-                    </Link>
-                  </nav>
+                  <NavbarLinks />
                 </div>
                 <WalletConnectButton />
               </div>
