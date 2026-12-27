@@ -32,6 +32,7 @@ import {
   CONTRACT_ADDRESS,
   MEDI_CHAIN_ABI,
   RECORD_CATEGORIES,
+  formatWeb3Error,
 } from "@/lib/contract";
 import {
   computeFileHash,
@@ -228,11 +229,7 @@ export default function DoctorDashboard() {
       });
       await Promise.all([refetchPubKey(), refetchEncPrivKey()]);
     } catch (err: unknown) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Failed to register encryption key.",
-      );
+      setError(formatWeb3Error(err, "Failed to register encryption key."));
     } finally {
       setRegisteringKey(false);
     }
@@ -286,9 +283,7 @@ export default function DoctorDashboard() {
       await refetchPatientRecords();
       setTimeout(() => setSuccessMsg(""), 5000);
     } catch (err: unknown) {
-      setIssueError(
-        err instanceof Error ? err.message : "Failed to issue record.",
-      );
+      setIssueError(formatWeb3Error(err, "Failed to issue record."));
     } finally {
       setIssuing(false);
     }
@@ -848,9 +843,7 @@ function DoctorRecordItem({
       }
     } catch (err: unknown) {
       console.error(err);
-      setItemError(
-        err instanceof Error ? err.message : "Failed to retrieve the record.",
-      );
+      setItemError(formatWeb3Error(err, "Failed to retrieve the record."));
     } finally {
       setBusyMode("idle");
     }

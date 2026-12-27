@@ -9,20 +9,38 @@ import {
   ShieldX,
   Stethoscope,
   UserPlus,
+  Users,
 } from "lucide-react";
-import { useEffect, useState } from "react";
-import { isAddress } from "viem";
+import { useCallback, useEffect, useState } from "react";
+import { isAddress, parseAbiItem } from "viem";
 import {
   useAccount,
+  usePublicClient,
   useReadContract,
   useWaitForTransactionReceipt,
   useWriteContract,
 } from "wagmi";
-import { CONTRACT_ADDRESS, MEDI_CHAIN_ABI } from "@/lib/contract";
+import {
+  CONTRACT_ADDRESS,
+  MEDI_CHAIN_ABI,
+  formatWeb3Error,
+} from "@/lib/contract";
+
+const DOCTOR_VERIFIED_EVENT = parseAbiItem(
+  "event DoctorVerified(address indexed doctor, string name, string specialty)",
+);
+
+interface VerifiedDoctorEntry {
+  address: `0x${string}`;
+  name: string;
+  specialty: string;
+}
 
 export default function AdminPage() {
   const [mounted, setMounted] = useState(false);
   const { address, isConnected } = useAccount();
+  const publicClient = usePublicClient();
+
   const [doctorAddr, setDoctorAddr] = useState("");
   const [doctorName, setDoctorName] = useState("");
   const [doctorSpecialty, setDoctorSpecialty] = useState("");
@@ -31,6 +49,8 @@ export default function AdminPage() {
     "idle" | "signing" | "confirming" | "success" | "error"
   >("idle");
   const [feedbackMessage, setFeedbackMessage] = useState("");
+  const [directory, setDirectory] = useState<VerifiedDoctorEntry[]>([]);
+  const [loadingDirectory, setLoadingDirectory] = useState(false);
 
   useEffect(() => {
     setMounted(true);
@@ -67,6 +87,64 @@ export default function AdminPage() {
       enabled: isValidSearchAddr,
     },
   });
+
+  const loadDirectory = useCallback(async () => {
+    if (!publicClient || !CONTRACT_ADDRESS) return;
+    setLoadingDirectory(true);
+    try {
+      const logs = await publicClient.getLogs({
+        address: CONTRACT_ADDRESS,
+        event: DOCTOR_VERIFIED_EVENT,
+        fromBlock: 0n,
+        toBlock: "latest",
+      });
+
+      const uniqueAddrs = Array.from(
+        new Set(
+          logs
+            .map((l) => l.args.doctor)
+            .filter((d): d is `0x${string}` => Boolean(d)),
+        ),
+      );
+
+      const profiles = await Promise.all(
+        uniqueAddrs.map(async (docAddr) => {
+          const prof = await publicClient.readContract({
+            abi: MEDI_CHAIN_ABI,
+            address: CONTRACT_ADDRESS,
+            functionName: "doctorProfiles",
+            args: [docAddr],
+          });
+          return {
+            address: docAddr,
+            name: prof[0] || "Verified Doctor",
+            specialty: prof[1] || "General",
+            isVerified: prof[2],
+          };
+        }),
+      );
+
+      setDirectory(
+        profiles
+          .filter((p) => p.isVerified)
+          .map(({ address: docAddr, name, specialty }) => ({
+            address: docAddr,
+            name,
+            specialty,
+          })),
+      );
+    } catch (err) {
+      console.error("Failed to load doctor directory:", err);
+    } finally {
+      setLoadingDirectory(false);
+    }
+  }, [publicClient]);
+
+  useEffect(() => {
+    if (mounted) {
+      void loadDirectory();
+    }
+  }, [mounted, loadDirectory]);
 
   const isAdminWallet =
     Boolean(address) &&
@@ -105,7 +183,7 @@ export default function AdminPage() {
     } catch (err: unknown) {
       setStatus("error");
       setFeedbackMessage(
-        err instanceof Error ? err.message : "Failed to sign transaction.",
+        formatWeb3Error(err, "Failed to sign transaction."),
       );
     }
   };
@@ -125,7 +203,7 @@ export default function AdminPage() {
     } catch (err: unknown) {
       setStatus("error");
       setFeedbackMessage(
-        err instanceof Error ? err.message : "Failed to sign transaction.",
+        formatWeb3Error(err, "Failed to sign transaction."),
       );
     }
   };
@@ -137,7 +215,8 @@ export default function AdminPage() {
     if (isConfirmed) {
       setStatus("success");
       setFeedbackMessage("Doctor verification status updated on-chain.");
-      refetch();
+      void refetch();
+      void loadDirectory();
       const timer = setTimeout(() => {
         setStatus("idle");
         setFeedbackMessage("");
@@ -147,10 +226,10 @@ export default function AdminPage() {
     if (receiptError) {
       setStatus("error");
       setFeedbackMessage(
-        receiptError.message || "Transaction failed on-chain.",
+        formatWeb3Error(receiptError, "Transaction failed on-chain."),
       );
     }
-  }, [txHash, isConfirmed, receiptError, refetch]);
+  }, [txHash, isConfirmed, receiptError, refetch, loadDirectory]);
 
   const profName = doctorProfile?.[0];
   const profSpecialty = doctorProfile?.[1];
@@ -164,7 +243,7 @@ export default function AdminPage() {
             Admin Portal
           </h2>
           <p className="text-zinc-400 font-medium">
-            Verify official doctor wallets and assign their clinical profiles
+            Verify official doctor wallets and manage their clinical profiles
           </p>
         </div>
       </div>
@@ -201,9 +280,7 @@ export default function AdminPage() {
       {status === "error" && feedbackMessage && (
         <div className="bg-red-950/40 border border-red-800/60 rounded-xl p-4 flex items-center gap-3 text-red-400">
           <AlertCircle size={20} className="shrink-0" />
-          <span className="text-sm font-medium break-all">
-            {feedbackMessage}
-          </span>
+          <span className="text-sm font-medium">{feedbackMessage}</span>
         </div>
       )}
 
@@ -368,6 +445,59 @@ export default function AdminPage() {
             )}
           </div>
         </div>
+      </div>
+
+      <div className="bg-zinc-900/50 rounded-2xl border border-zinc-800 p-6 space-y-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <Users size={20} className="text-cyan-400" />
+            <h3 className="text-lg font-bold text-zinc-100">
+              Verified Doctors Directory
+            </h3>
+          </div>
+          <span className="text-xs text-zinc-500 font-medium">
+            {directory.length} active
+          </span>
+        </div>
+
+        {loadingDirectory ? (
+          <div className="py-6 text-center text-zinc-500 text-sm flex items-center justify-center gap-2">
+            <Loader2 size={16} className="animate-spin" /> Loading directory...
+          </div>
+        ) : directory.length === 0 ? (
+          <p className="py-6 text-center text-zinc-500 text-sm">
+            No verified doctors registered on-chain yet.
+          </p>
+        ) : (
+          <div className="divide-y divide-zinc-800">
+            {directory.map((doc) => (
+              <div
+                key={doc.address}
+                className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+              >
+                <div className="space-y-0.5">
+                  <p className="text-sm font-semibold text-zinc-100">
+                    {doc.name}{" "}
+                    <span className="text-xs font-normal text-cyan-400">
+                      • {doc.specialty}
+                    </span>
+                  </p>
+                  <p className="text-xs font-mono text-zinc-500">
+                    {doc.address}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={status === "signing" || isTxPending || !isAdminWallet}
+                  onClick={() => handleRevoke(doc.address)}
+                  className="text-xs font-bold text-red-400 hover:text-red-300 disabled:opacity-40 self-start sm:self-center"
+                >
+                  Revoke
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
