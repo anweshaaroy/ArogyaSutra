@@ -24,6 +24,7 @@ import {
   CONTRACT_ADDRESS,
   MEDI_CHAIN_ABI,
   RECORD_CATEGORIES,
+  formatWeb3Error,
 } from "@/lib/contract";
 import {
   computeFileHash,
@@ -106,7 +107,7 @@ export default function UploadPage() {
       console.error(err);
       setStatus("error");
       setErrorMessage(
-        err instanceof Error ? err.message : "An error occurred during upload.",
+        formatWeb3Error(err, "An error occurred during upload."),
       );
     }
   };
@@ -116,11 +117,11 @@ export default function UploadPage() {
     if (isConfirmed) setStatus("success");
     if (writeError) {
       setStatus("error");
-      setErrorMessage(writeError.message);
+      setErrorMessage(formatWeb3Error(writeError));
     }
     if (receiptError) {
       setStatus("error");
-      setErrorMessage(receiptError.message);
+      setErrorMessage(formatWeb3Error(receiptError));
     }
   }, [hash, isConfirmed, writeError, receiptError]);
 

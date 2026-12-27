@@ -11,6 +11,7 @@ import {
   KeyRound,
   Loader2,
   Plus,
+  Search,
   ShieldCheck,
   ShieldX,
   Stethoscope,
@@ -33,6 +34,7 @@ import {
   CONTRACT_ADDRESS,
   MEDI_CHAIN_ABI,
   RECORD_CATEGORIES,
+  formatWeb3Error,
 } from "@/lib/contract";
 import {
   computeFileHash,
@@ -99,6 +101,7 @@ export default function PatientDashboard() {
 
   const [activeTab, setActiveTab] = useState<"records" | "audit">("records");
   const [categoryFilter, setCategoryFilter] = useState<string>("All");
+  const [searchQuery, setSearchQuery] = useState("");
   const [grantingDoc, setGrantingDoc] = useState("");
   const [durationSeconds, setDurationSeconds] = useState<bigint>(0n);
   const [selectedRecord, setSelectedRecord] = useState<bigint | null>(null);
@@ -246,9 +249,7 @@ export default function PatientDashboard() {
       await refetchPubKey();
     } catch (err: unknown) {
       setTxError(
-        err instanceof Error
-          ? err.message
-          : "Failed to enable encrypted inbox.",
+        formatWeb3Error(err, "Failed to enable encrypted inbox."),
       );
     } finally {
       setRegisteringInbox(false);
@@ -342,7 +343,7 @@ export default function PatientDashboard() {
 
   useEffect(() => {
     if (receiptError) {
-      setTxError(receiptError.message || "Transaction failed on-chain.");
+      setTxError(formatWeb3Error(receiptError, "Transaction failed on-chain."));
     }
   }, [receiptError]);
 
@@ -415,9 +416,10 @@ export default function PatientDashboard() {
       });
     } catch (err: unknown) {
       setTxError(
-        err instanceof Error
-          ? err.message
-          : "Failed to grant access. Ensure the doctor is verified by Admin.",
+        formatWeb3Error(
+          err,
+          "Failed to grant access. Ensure the doctor is verified by Admin.",
+        ),
       );
     } finally {
       setIsWrappingKey(false);
@@ -436,10 +438,36 @@ export default function PatientDashboard() {
         args: [recordId, doctor],
       });
     } catch (err: unknown) {
-      setTxError(
-        err instanceof Error ? err.message : "Failed to revoke access.",
-      );
+      setTxError(formatWeb3Error(err, "Failed to revoke access."));
     }
+  };
+
+  const exportAuditCsv = () => {
+    if (auditLogs.length === 0) return;
+    const header = "Record ID,File Name,Doctor Name,Specialty,Doctor Wallet,Accessed At";
+    const rows = auditLogs.map((entry) =>
+      [
+        entry.recordId.toString(),
+        `"${entry.fileName.replace(/"/g, '""')}"`,
+        `"${entry.doctorName.replace(/"/g, '""')}"`,
+        `"${entry.doctorSpecialty.replace(/"/g, '""')}"`,
+        entry.doctorAddress,
+        entry.timestamp > 0
+          ? new Date(entry.timestamp * 1000).toISOString()
+          : "Confirmed",
+      ].join(","),
+    );
+    const blob = new Blob([[header, ...rows].join("\n")], {
+      type: "text/csv;charset=utf-8;",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "medichain-audit-log.csv";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   };
 
   if (!mounted) {
@@ -541,21 +569,36 @@ export default function PatientDashboard() {
           </div>
 
           {activeTab === "records" && (
-            <div className="flex items-center gap-2 flex-wrap">
-              {["All", ...RECORD_CATEGORIES].map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setCategoryFilter(cat)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
-                    categoryFilter === cat
-                      ? "bg-cyan-950/60 border-cyan-500 text-cyan-300"
-                      : "bg-zinc-900/60 border-zinc-800 text-zinc-400 hover:text-zinc-200"
-                  }`}
-                >
-                  {cat}
-                </button>
-              ))}
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+              <div className="relative">
+                <Search
+                  size={14}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500"
+                />
+                <input
+                  type="text"
+                  placeholder="Search records..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="bg-zinc-900/70 border border-zinc-800 text-zinc-200 pl-8 pr-3 py-1.5 rounded-lg text-xs outline-none focus:border-cyan-500 placeholder:text-zinc-600 w-full sm:w-44"
+                />
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                {["All", ...RECORD_CATEGORIES].map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setCategoryFilter(cat)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                      categoryFilter === cat
+                        ? "bg-cyan-950/60 border-cyan-500 text-cyan-300"
+                        : "bg-zinc-900/60 border-zinc-800 text-zinc-400 hover:text-zinc-200"
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
         </div>
@@ -597,13 +640,25 @@ export default function PatientDashboard() {
                 On-Chain Access Audit Log
               </h3>
             </div>
-            <button
-              type="button"
-              onClick={() => void loadAuditLogs()}
-              className="text-xs font-semibold text-cyan-400 hover:underline"
-            >
-              Refresh
-            </button>
+            <div className="flex items-center gap-3">
+              {auditLogs.length > 0 && (
+                <button
+                  type="button"
+                  onClick={exportAuditCsv}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 transition"
+                >
+                  <Download size={13} />
+                  Export CSV
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => void loadAuditLogs()}
+                className="text-xs font-semibold text-cyan-400 hover:underline"
+              >
+                Refresh
+              </button>
+            </div>
           </div>
 
           {loadingAudit ? (
@@ -665,6 +720,7 @@ export default function PatientDashboard() {
                 patientAddress={address!}
                 onChainEncPrivKey={onChainEncPrivKey}
                 categoryFilter={categoryFilter}
+                searchQuery={searchQuery}
                 refreshNonce={refreshNonce}
                 isTxBusy={isSigning || isTxPending || isWrappingKey}
                 onGrant={() => {
@@ -836,6 +892,7 @@ function RecordItem({
   patientAddress,
   onChainEncPrivKey,
   categoryFilter,
+  searchQuery,
   refreshNonce,
   isTxBusy,
   onGrant,
@@ -845,6 +902,7 @@ function RecordItem({
   patientAddress: `0x${string}`;
   onChainEncPrivKey?: string;
   categoryFilter: string;
+  searchQuery: string;
   refreshNonce: number;
   isTxBusy: boolean;
   onGrant: () => void;
@@ -1014,6 +1072,12 @@ function RecordItem({
   if (categoryFilter !== "All" && category !== categoryFilter) {
     return null;
   }
+  if (
+    searchQuery.trim() &&
+    !fileName.toLowerCase().includes(searchQuery.trim().toLowerCase())
+  ) {
+    return null;
+  }
 
   const isDoctorIssued = uploadedBy.toLowerCase() !== patient.toLowerCase();
 
@@ -1060,9 +1124,7 @@ function RecordItem({
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
     } catch (err: unknown) {
-      setDownloadError(
-        err instanceof Error ? err.message : "Failed to decrypt record.",
-      );
+      setDownloadError(formatWeb3Error(err, "Failed to decrypt record."));
     } finally {
       setDownloading(false);
     }
