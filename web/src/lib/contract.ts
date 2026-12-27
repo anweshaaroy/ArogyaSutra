@@ -735,3 +735,21 @@ export const RECORD_CATEGORIES = [
   "Discharge Summary",
   "General",
 ] as const;
+
+/**
+ * Formats verbose Wagmi/Viem errors into concise, user-friendly messages.
+ */
+export function formatWeb3Error(err: unknown, fallback = "Transaction failed."): string {
+  if (!err) return fallback;
+  if (typeof err === "object" && err !== null) {
+    const record = err as { shortMessage?: string; message?: string };
+    const raw = record.shortMessage || record.message || fallback;
+    if (raw.toLowerCase().includes("user rejected") || raw.toLowerCase().includes("user denied")) {
+      return "Request cancelled in MetaMask.";
+    }
+    const reasonMatch = raw.match(/reverted with reason string ['"]([^'"]+)['"]/i);
+    if (reasonMatch?.[1]) return reasonMatch[1];
+    return raw.split("\n")[0].slice(0, 180);
+  }
+  return err instanceof Error ? err.message.slice(0, 180) : fallback;
+}
