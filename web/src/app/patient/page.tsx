@@ -109,7 +109,6 @@ export default function PatientDashboard() {
   const [isWrappingKey, setIsWrappingKey] = useState(false);
   const [registeringInbox, setRegisteringInbox] = useState(false);
   const [txError, setTxError] = useState("");
-  const [txSuccess, setTxSuccess] = useState("");
   const [refreshNonce, setRefreshNonce] = useState(0);
 
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
@@ -325,24 +324,15 @@ export default function PatientDashboard() {
 
   useEffect(() => {
     if (isConfirmed) {
-      setTxSuccess("On-chain action confirmed.");
-      setTxError("");
-      setGrantingDoc("");
-      setDurationSeconds(0n);
-      setSelectedRecord(null);
-      setRefreshNonce((prev) => prev + 1);
-      refetchRecords();
+      void refetchRecords();
       void refetchPubKey();
-      const timer = setTimeout(() => setTxSuccess(""), 4000);
-      return () => clearTimeout(timer);
     }
   }, [isConfirmed, refetchRecords, refetchPubKey]);
 
-  useEffect(() => {
-    if (receiptError) {
-      setTxError(formatWeb3Error(receiptError, "Transaction failed on-chain."));
-    }
-  }, [receiptError]);
+  const effectiveError =
+    txError ||
+    (receiptError ? formatWeb3Error(receiptError, "Transaction failed on-chain.") : "");
+  const effectiveSuccess = isConfirmed ? "On-chain action confirmed." : "";
 
   const handleGrant = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -354,7 +344,6 @@ export default function PatientDashboard() {
     }
 
     setTxError("");
-    setTxSuccess("");
     resetWrite();
     setIsWrappingKey(true);
 
@@ -411,6 +400,10 @@ export default function PatientDashboard() {
         functionName: "grantAccess",
         args: [selectedRecord, trimmed, durationSeconds, doctorWrappedKey],
       });
+      setGrantingDoc("");
+      setDurationSeconds(0n);
+      setSelectedRecord(null);
+      setRefreshNonce((prev) => prev + 1);
     } catch (err: unknown) {
       setTxError(
         formatWeb3Error(
@@ -425,7 +418,6 @@ export default function PatientDashboard() {
 
   const handleRevoke = async (recordId: bigint, doctor: `0x${string}`) => {
     setTxError("");
-    setTxSuccess("");
     resetWrite();
     try {
       await writeContractAsync({
@@ -434,6 +426,7 @@ export default function PatientDashboard() {
         functionName: "revokeAccess",
         args: [recordId, doctor],
       });
+      setRefreshNonce((prev) => prev + 1);
     } catch (err: unknown) {
       setTxError(formatWeb3Error(err, "Failed to revoke access."));
     }
@@ -601,17 +594,17 @@ export default function PatientDashboard() {
         </div>
       )}
 
-      {txSuccess && (
+      {effectiveSuccess && (
         <div className="bg-emerald-950/40 border border-emerald-800/60 rounded-xl p-4 flex items-center gap-3 text-emerald-400">
           <CheckCircle size={20} className="shrink-0" />
-          <span className="text-sm font-medium">{txSuccess}</span>
+          <span className="text-sm font-medium">{effectiveSuccess}</span>
         </div>
       )}
 
-      {txError && selectedRecord === null && (
+      {effectiveError && selectedRecord === null && (
         <div className="bg-red-950/40 border border-red-800/60 rounded-xl p-4 flex items-center gap-3 text-red-400">
           <AlertCircle size={20} className="shrink-0" />
-          <span className="text-sm font-medium break-all">{txError}</span>
+          <span className="text-sm font-medium break-all">{effectiveError}</span>
         </div>
       )}
 
@@ -839,10 +832,10 @@ export default function PatientDashboard() {
               </div>
             </div>
 
-            {txError && (
+            {effectiveError && (
               <div className="bg-red-950/40 border border-red-800/60 rounded-lg p-3 flex items-start gap-2 text-red-400 text-xs">
                 <AlertCircle size={16} className="shrink-0 mt-0.5" />
-                <span className="break-all">{txError}</span>
+                <span className="break-all">{effectiveError}</span>
               </div>
             )}
 

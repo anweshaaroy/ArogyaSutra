@@ -47,7 +47,7 @@ export default function AdminPage() {
   const [doctorSpecialty, setDoctorSpecialty] = useState("");
   const [searchAddr, setSearchAddr] = useState("");
   const [status, setStatus] = useState<
-    "idle" | "signing" | "confirming" | "success" | "error"
+    "idle" | "signing" | "error"
   >("idle");
   const [feedbackMessage, setFeedbackMessage] = useState("");
   const [directory, setDirectory] = useState<VerifiedDoctorEntry[]>([]);
@@ -173,6 +173,7 @@ export default function AdminPage() {
           doctorSpecialty.trim() || "General Medicine",
         ],
       });
+      setStatus("idle");
       setSearchAddr(trimmed);
       setDoctorAddr("");
       setDoctorName("");
@@ -197,6 +198,7 @@ export default function AdminPage() {
         functionName: "revokeDoctor",
         args: [targetAddr],
       });
+      setStatus("idle");
     } catch (err: unknown) {
       setStatus("error");
       setFeedbackMessage(
@@ -206,27 +208,25 @@ export default function AdminPage() {
   };
 
   useEffect(() => {
-    if (txHash && !isConfirmed && !receiptError) {
-      setStatus("confirming");
-    }
     if (isConfirmed) {
-      setStatus("success");
-      setFeedbackMessage("Doctor verification status updated on-chain.");
       void refetch();
       void loadDirectory();
-      const timer = setTimeout(() => {
-        setStatus("idle");
-        setFeedbackMessage("");
-      }, 4000);
-      return () => clearTimeout(timer);
     }
-    if (receiptError) {
-      setStatus("error");
-      setFeedbackMessage(
-        formatWeb3Error(receiptError, "Transaction failed on-chain."),
-      );
-    }
-  }, [txHash, isConfirmed, receiptError, refetch, loadDirectory]);
+  }, [isConfirmed, refetch, loadDirectory]);
+
+  const effectiveStatus = isConfirmed
+    ? "success"
+    : receiptError
+      ? "error"
+      : txHash && !isConfirmed
+        ? "confirming"
+        : status;
+
+  const effectiveMessage = isConfirmed
+    ? "Doctor verification status updated on-chain."
+    : receiptError
+      ? formatWeb3Error(receiptError, "Transaction failed on-chain.")
+      : feedbackMessage;
 
   const profName = doctorProfile?.[0];
   const profSpecialty = doctorProfile?.[1];
@@ -267,17 +267,17 @@ export default function AdminPage() {
         </div>
       )}
 
-      {status === "success" && feedbackMessage && (
+      {effectiveStatus === "success" && effectiveMessage && (
         <div className="bg-emerald-950/40 border border-emerald-800/60 rounded-xl p-4 flex items-center gap-3 text-emerald-400">
           <CheckCircle size={20} className="shrink-0" />
-          <span className="text-sm font-medium">{feedbackMessage}</span>
+          <span className="text-sm font-medium">{effectiveMessage}</span>
         </div>
       )}
 
-      {status === "error" && feedbackMessage && (
+      {effectiveStatus === "error" && effectiveMessage && (
         <div className="bg-red-950/40 border border-red-800/60 rounded-xl p-4 flex items-center gap-3 text-red-400">
           <AlertCircle size={20} className="shrink-0" />
-          <span className="text-sm font-medium">{feedbackMessage}</span>
+          <span className="text-sm font-medium">{effectiveMessage}</span>
         </div>
       )}
 
@@ -334,11 +334,11 @@ export default function AdminPage() {
               </div>
             </div>
 
-            {(status === "signing" || isTxPending) && (
+            {(effectiveStatus === "signing" || isTxPending) && (
               <div className="bg-cyan-900/20 border border-cyan-800/50 rounded-lg p-3 flex items-center gap-3 text-cyan-400">
                 <Loader2 className="animate-spin shrink-0" size={18} />
                 <span className="text-sm font-medium">
-                  {status === "signing"
+                  {effectiveStatus === "signing"
                     ? "Confirm transaction in MetaMask..."
                     : "Confirming transaction on-chain..."}
                 </span>
@@ -347,7 +347,7 @@ export default function AdminPage() {
 
             <button
               type="submit"
-              disabled={!doctorAddr.trim() || status === "signing" || isTxPending}
+              disabled={!doctorAddr.trim() || effectiveStatus === "signing" || isTxPending}
               className="w-full bg-cyan-600 text-white py-4 rounded-xl font-bold hover:bg-cyan-500 disabled:bg-zinc-800 disabled:text-zinc-500 transition shadow-sm"
             >
               Verify Doctor
@@ -431,7 +431,7 @@ export default function AdminPage() {
                 {isDoctor && (
                   <button
                     type="button"
-                    disabled={status === "signing" || isTxPending}
+                    disabled={effectiveStatus === "signing" || isTxPending}
                     onClick={() => handleRevoke(searchAddr)}
                     className="text-xs font-bold text-red-500 hover:text-red-400 hover:underline disabled:opacity-50 transition-colors shrink-0"
                   >
@@ -485,7 +485,7 @@ export default function AdminPage() {
                 </div>
                 <button
                   type="button"
-                  disabled={status === "signing" || isTxPending || !isAdminWallet}
+                  disabled={effectiveStatus === "signing" || isTxPending || !isAdminWallet}
                   onClick={() => handleRevoke(doc.address)}
                   className="text-xs font-bold text-red-400 hover:text-red-300 disabled:opacity-40 self-start sm:self-center"
                 >

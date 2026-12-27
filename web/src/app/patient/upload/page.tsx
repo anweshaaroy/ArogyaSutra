@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   useAccount,
   useSignMessage,
@@ -46,8 +46,6 @@ export default function UploadPage() {
     | "encrypting"
     | "uploading"
     | "signing"
-    | "confirming"
-    | "success"
     | "error"
   >("idle");
   const [errorMessage, setErrorMessage] = useState("");
@@ -109,18 +107,18 @@ export default function UploadPage() {
     }
   };
 
-  useEffect(() => {
-    if (hash && !isConfirmed && !receiptError) setStatus("confirming");
-    if (isConfirmed) setStatus("success");
-    if (writeError) {
-      setStatus("error");
-      setErrorMessage(formatWeb3Error(writeError));
-    }
-    if (receiptError) {
-      setStatus("error");
-      setErrorMessage(formatWeb3Error(receiptError));
-    }
-  }, [hash, isConfirmed, writeError, receiptError]);
+  const effectiveStatus = isConfirmed
+    ? "success"
+    : writeError || receiptError
+      ? "error"
+      : hash && !isConfirmed
+        ? "confirming"
+        : status;
+
+  const effectiveError =
+    errorMessage ||
+    (writeError ? formatWeb3Error(writeError) : "") ||
+    (receiptError ? formatWeb3Error(receiptError) : "");
 
   return (
     <div className="max-w-xl mx-auto py-8 space-y-6">
@@ -159,7 +157,7 @@ export default function UploadPage() {
               medical files.
             </p>
           </div>
-        ) : status === "success" ? (
+        ) : effectiveStatus === "success" ? (
           <div className="text-center py-8">
             <div className="w-16 h-16 bg-emerald-900/30 rounded-full flex items-center justify-center text-emerald-500 mx-auto mb-4 border border-emerald-900/50">
               <CheckCircle size={32} />
@@ -236,26 +234,26 @@ export default function UploadPage() {
               </div>
             </div>
 
-            {status !== "idle" && status !== "error" && (
+            {effectiveStatus !== "idle" && effectiveStatus !== "error" && (
               <div className="bg-cyan-900/20 border border-cyan-800/50 rounded-lg p-4 flex items-center gap-3 text-cyan-400 shadow-sm">
                 <Loader2 className="animate-spin shrink-0" size={20} />
                 <span className="font-medium text-sm">
-                  {status === "authorizing" &&
+                  {effectiveStatus === "authorizing" &&
                     "Sign MetaMask message to derive your Master Key..."}
-                  {status === "encrypting" &&
+                  {effectiveStatus === "encrypting" &&
                     "Hashing (SHA-256) & encrypting with AES-256-GCM..."}
-                  {status === "uploading" && "Uploading ciphertext to IPFS..."}
-                  {status === "signing" && "Confirm transaction in MetaMask..."}
-                  {status === "confirming" && "Confirming on blockchain..."}
+                  {effectiveStatus === "uploading" && "Uploading ciphertext to IPFS..."}
+                  {effectiveStatus === "signing" && "Confirm transaction in MetaMask..."}
+                  {effectiveStatus === "confirming" && "Confirming on blockchain..."}
                 </span>
               </div>
             )}
 
-            {status === "error" && (
+            {effectiveStatus === "error" && (
               <div className="bg-red-900/20 border border-red-900/50 rounded-lg p-4 flex items-start gap-3 text-red-400 shadow-sm">
                 <AlertCircle size={20} className="shrink-0 mt-0.5" />
                 <span className="text-sm font-medium break-all">
-                  {errorMessage}
+                  {effectiveError}
                 </span>
               </div>
             )}
@@ -265,17 +263,17 @@ export default function UploadPage() {
               disabled={
                 !file ||
                 !isConnected ||
-                (status !== "idle" && status !== "error")
+                (effectiveStatus !== "idle" && effectiveStatus !== "error")
               }
               className={`w-full py-4 rounded-xl font-bold text-white transition-all flex items-center justify-center gap-2 shadow-sm ${
                 !file ||
                 !isConnected ||
-                (status !== "idle" && status !== "error")
+                (effectiveStatus !== "idle" && effectiveStatus !== "error")
                   ? "bg-zinc-800 text-zinc-500 cursor-not-allowed"
                   : "bg-cyan-600 hover:bg-cyan-500"
               }`}
             >
-              {status === "idle" || status === "error" ? (
+              {effectiveStatus === "idle" || effectiveStatus === "error" ? (
                 <>
                   <Upload size={20} />
                   Securely Upload
