@@ -34,9 +34,10 @@ import {
   wrapFileKeyWithMaster,
 } from "@/lib/crypto";
 import { uploadToIPFS } from "@/lib/ipfs";
+import { useIsMounted } from "@/lib/useIsMounted";
 
 export default function UploadPage() {
-  const [mounted, setMounted] = useState(false);
+  const mounted = useIsMounted();
   const [file, setFile] = useState<File | null>(null);
   const [category, setCategory] = useState<string>(RECORD_CATEGORIES[0]);
   const [status, setStatus] = useState<
@@ -65,10 +66,6 @@ export default function UploadPage() {
     useWaitForTransactionReceipt({
       hash,
     });
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   const handleUpload = async (e: React.FormEvent) => {
     e.preventDefault();

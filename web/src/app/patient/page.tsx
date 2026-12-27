@@ -48,6 +48,7 @@ import {
   wrapFileKeyWithRsa,
 } from "@/lib/crypto";
 import { fetchFromIPFS } from "@/lib/ipfs";
+import { useIsMounted } from "@/lib/useIsMounted";
 
 const ACCESS_GRANTED_EVENT = parseAbiItem(
   "event AccessGranted(uint256 indexed recordId, address indexed doctor, uint256 expiresAt)",
@@ -94,7 +95,7 @@ interface AuditLogEntry {
 }
 
 export default function PatientDashboard() {
-  const [mounted, setMounted] = useState(false);
+  const mounted = useIsMounted();
   const { address, isConnected } = useAccount();
   const publicClient = usePublicClient();
   const { signMessageAsync } = useSignMessage();
@@ -171,10 +172,6 @@ export default function PatientDashboard() {
       void loadVerifiedDoctors();
     }
   }, [selectedRecord, loadVerifiedDoctors]);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   const {
     data: onChainPubKey,

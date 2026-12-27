@@ -47,6 +47,7 @@ import {
   wrapFileKeyWithRsa,
 } from "@/lib/crypto";
 import { fetchFromIPFS, uploadToIPFS } from "@/lib/ipfs";
+import { useIsMounted } from "@/lib/useIsMounted";
 
 const ACCESS_GRANTED_EVENT = parseAbiItem(
   "event AccessGranted(uint256 indexed recordId, address indexed doctor, uint256 expiresAt)",
@@ -71,7 +72,7 @@ function getMimeType(fileName: string): string {
 }
 
 export default function DoctorDashboard() {
-  const [mounted, setMounted] = useState(false);
+  const mounted = useIsMounted();
   const { address, isConnected } = useAccount();
   const { signMessageAsync } = useSignMessage();
   const { writeContractAsync } = useWriteContract();
@@ -92,10 +93,6 @@ export default function DoctorDashboard() {
   const [issueCategory, setIssueCategory] = useState<string>("Prescription");
   const [issuing, setIssuing] = useState(false);
   const [issueError, setIssueError] = useState("");
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   const { data: doctorProfile, isLoading: checkingDoctor } = useReadContract({
     abi: MEDI_CHAIN_ABI,

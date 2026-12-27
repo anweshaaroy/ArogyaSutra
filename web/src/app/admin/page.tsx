@@ -25,6 +25,7 @@ import {
   MEDI_CHAIN_ABI,
   formatWeb3Error,
 } from "@/lib/contract";
+import { useIsMounted } from "@/lib/useIsMounted";
 
 const DOCTOR_VERIFIED_EVENT = parseAbiItem(
   "event DoctorVerified(address indexed doctor, string name, string specialty)",
@@ -37,7 +38,7 @@ interface VerifiedDoctorEntry {
 }
 
 export default function AdminPage() {
-  const [mounted, setMounted] = useState(false);
+  const mounted = useIsMounted();
   const { address, isConnected } = useAccount();
   const publicClient = usePublicClient();
 
@@ -51,10 +52,6 @@ export default function AdminPage() {
   const [feedbackMessage, setFeedbackMessage] = useState("");
   const [directory, setDirectory] = useState<VerifiedDoctorEntry[]>([]);
   const [loadingDirectory, setLoadingDirectory] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   const {
     writeContractAsync,

@@ -1,7 +1,7 @@
 "use client";
 
 import { AlertTriangle, Check, Copy } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   useAccount,
   useChainId,
@@ -11,19 +11,16 @@ import {
 } from "wagmi";
 import { localhost } from "wagmi/chains";
 import { metaMask } from "wagmi/connectors";
+import { useIsMounted } from "@/lib/useIsMounted";
 
 export function WalletConnectButton() {
-  const [mounted, setMounted] = useState(false);
+  const mounted = useIsMounted();
   const [copied, setCopied] = useState(false);
   const { address, isConnected } = useAccount();
   const chainId = useChainId();
   const { connect, isPending: isConnecting } = useConnect();
   const { disconnect } = useDisconnect();
   const { switchChain, isPending: isSwitching } = useSwitchChain();
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   const handleCopy = async () => {
     if (!address) return;
