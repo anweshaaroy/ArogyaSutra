@@ -716,11 +716,15 @@ export const MEDI_CHAIN_ABI = [
 ] as const;
 
 import { createConfig, http } from "wagmi";
-import { localhost } from "wagmi/chains";
+import { localhost, sepolia } from "wagmi/chains";
+
+const targetChainId = Number(process.env.NEXT_PUBLIC_CHAIN_ID || "31337");
+export const ACTIVE_CHAIN = targetChainId === sepolia.id ? sepolia : localhost;
 
 export const config = createConfig({
-  chains: [localhost],
+  chains: [sepolia, localhost],
   transports: {
+    [sepolia.id]: http(process.env.NEXT_PUBLIC_SEPOLIA_RPC_URL || undefined),
     [localhost.id]: http(),
   },
 });

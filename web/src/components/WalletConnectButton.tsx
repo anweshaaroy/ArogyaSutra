@@ -9,8 +9,8 @@ import {
   useDisconnect,
   useSwitchChain,
 } from "wagmi";
-import { localhost } from "wagmi/chains";
 import { metaMask } from "wagmi/connectors";
+import { ACTIVE_CHAIN } from "@/lib/contract";
 import { useIsMounted } from "@/lib/useIsMounted";
 
 export function WalletConnectButton() {
@@ -41,7 +41,7 @@ export function WalletConnectButton() {
   }
 
   if (isConnected) {
-    const isWrongNetwork = chainId !== localhost.id;
+    const isWrongNetwork = chainId !== ACTIVE_CHAIN.id;
 
     return (
       <div className="flex items-center gap-2 sm:gap-3">
@@ -49,11 +49,15 @@ export function WalletConnectButton() {
           <button
             type="button"
             disabled={isSwitching}
-            onClick={() => switchChain({ chainId: localhost.id })}
+            onClick={() => switchChain({ chainId: ACTIVE_CHAIN.id })}
             className="flex items-center gap-1.5 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-400 px-3 py-1.5 rounded-lg transition-colors text-xs sm:text-sm font-medium"
           >
             <AlertTriangle size={14} />
-            <span>{isSwitching ? "Switching..." : "Switch to Hardhat"}</span>
+            <span>
+              {isSwitching
+                ? "Switching..."
+                : `Switch to ${ACTIVE_CHAIN.name}`}
+            </span>
           </button>
         )}
         <button
