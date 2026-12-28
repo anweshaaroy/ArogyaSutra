@@ -1,49 +1,42 @@
-# 🏥 MediChain — Zero-Trust Decentralized Medical Records
+<div align="center">
 
-![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)
+# 🏥 MediChain
+### Zero-Trust Decentralized Medical Record-Sharing Platform
+
+[![MediChain CI](https://github.com/anweshaaroy/medichain/actions/workflows/ci.yml/badge.svg)](https://github.com/anweshaaroy/medichain/actions/workflows/ci.yml)
+![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=next.js)
 ![Solidity](https://img.shields.io/badge/Solidity-0.8.24-363636?logo=solidity)
-![Hardhat](https://img.shields.io/badge/Hardhat-2.x-f7df1e?logo=ethereum)
+![Hardhat](https://img.shields.io/badge/Hardhat-2.x-f7df1e?logo=ethereum&logoColor=black)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript)
 ![IPFS](https://img.shields.io/badge/Storage-Pinata%20IPFS-65c2cb)
-![Web Crypto](https://img.shields.io/badge/Crypto-AES--GCM%20%2B%20RSA--OAEP-10b981)
+![Web Crypto](https://img.shields.io/badge/Crypto-AES--256--GCM%20%2B%20RSA--OAEP-10b981)
 
-**MediChain** is a decentralized, end-to-end encrypted (E2EE) medical record-sharing platform built on **Ethereum (Solidity / Hardhat)**, **IPFS (Pinata)**, and **Next.js**. Patients encrypt their medical files locally in the browser using per-file **AES-256-GCM** keys, compute on-chain **SHA-256** integrity hashes, store only ciphertext on IPFS, and grant **time-bound, revocable access** to verified doctors via **RSA-OAEP** asymmetric key wrapping and immutable on-chain audit logs.
+**Encrypt locally. Verify on-chain. Share on your terms.**
+
+[Features](#-key-features) • [Architecture](#-system-architecture) • [Security Model](#-security--threat-model) • [Smart Contract](#-smart-contract-api) • [Setup](#-setup--running-locally) • [Walkthrough](#-end-to-end-walkthrough)
+
+</div>
 
 ---
 
-## 🎯 Problem & Solution
+## 📖 Overview
 
-Traditional healthcare portals store sensitive medical files in centralized databases where breaches, unauthorized insider access, and opaque data sharing are common risks. **MediChain** shifts ownership back to the patient:
+Traditional healthcare portals store sensitive medical records in centralized databases, exposing patients to data breaches, vendor lock-in, and opaque third-party access. **MediChain** returns full ownership to the patient using **client-side cryptography**, **IPFS**, and **Ethereum smart contracts**:
 
-- **Zero-Knowledge Storage:** Pinata IPFS only ever receives AES-256-GCM ciphertext—never plaintext files or decryption keys.
-- **Cryptographic Ownership:** Only the patient's wallet signature (`personal_sign`) can unlock their master key and authorize sharing.
-- **Clinical Accountability:** Every doctor verification, permission grant/revocation, and record access is immutably logged on-chain.
+- **Zero-Knowledge Storage:** Pinata IPFS stores only **AES-256-GCM ciphertext**—never plaintext files or decryption keys.
+- **Cryptographic Ownership:** Only the patient's wallet signature (`personal_sign`) derives the master key required to unwrap record keys.
+- **Tamper-Proof Integrity:** Plaintext **SHA-256** hashes (`bytes32`) are anchored on-chain and verified automatically upon decryption.
+- **Immutable Accountability:** Every doctor verification, time-bound grant, revocation, and record retrieval is logged on-chain.
 
 ---
 
 ## ✨ Key Features
 
-### 🔐 Zero-Trust End-to-End Encryption & Integrity
-- **Per-File AES-256-GCM Keys:** Each uploaded file is encrypted locally with a fresh random 256-bit Data Encryption Key (DEK) and a 12-byte random IV.
-- **Signature-Derived Master Key:** Master keys are derived via **PBKDF2 (100,000 iterations, SHA-256)** from a secret MetaMask `personal_sign` signature (cached in `sessionStorage` per tab to avoid repetitive prompts).
-- **RSA-OAEP Key Wrapping:** Patients and verified doctors generate **2048-bit RSA-OAEP** keypairs in-browser and register their public keys on-chain.
-- **Cross-Device Key Backup:** Encrypted RSA private keys are backed up on-chain (`encryptedPrivateKeys`), allowing seamless key restoration on any browser/device via MetaMask signature.
-- **Tamper-Proof SHA-256 Verification:** The original file's `bytes32` SHA-256 hash is stored on-chain at upload time and verified automatically after decryption.
-
-### 👥 Role-Based Clinical Portals
-- **Admin Portal (`/admin`):**
-  - Verify or revoke official doctor wallets with clinical profiles (**Doctor Name** & **Department/Specialty**).
-  - Live on-chain verification status lookup and deployer-only access guard.
-- **Patient Portal (`/patient` & `/patient/upload`):**
-  - Enable **Encrypted Inbox** to receive doctor-issued prescriptions/reports.
-  - Upload categorized medical records (`Lab Report`, `Prescription`, `X-Ray / MRI`, `Discharge Summary`, `General`).
-  - **1-Click Verified Doctor Selector** in the Grant Access modal (no manual address copy-pasting required).
-  - **Time-Bound Access Control:** Grant `Permanent`, `24 Hours`, `7 Days`, or `30 Days` access, or revoke anytime.
-  - **On-Chain Access Audit Log:** View which doctor accessed which record and when.
-- **Doctor Portal (`/doctor`):**
-  - **Shared Patients Quick-Select:** Instantly switch between patients who have granted access.
-  - **In-Browser Decrypt & Preview Modal:** Preview decrypted images (`PNG`, `JPG`, `WEBP`, `GIF`) and `PDF` documents directly in-browser with a **SHA-256 Verified** badge, or download securely.
-  - **Two-Way Clinical Flow:** Issue encrypted prescriptions or diagnostic reports directly to a patient's Encrypted Inbox.
+| Portal | Capabilities |
+| :--- | :--- |
+| **🛡️ Admin (`/admin`)** | • Verify or revoke doctor wallets with clinical profiles (**Name** & **Department**)<br>• Live on-chain **Verified Doctors Directory** with 1-click revoke<br>• Deployer-only access guard & status lookup |
+| **👤 Patient (`/patient`)** | • **Encrypted Inbox** to receive doctor-issued prescriptions & reports<br>• Categorized uploads (`Lab Report`, `Prescription`, `X-Ray / MRI`, `Discharge Summary`, `General`)<br>• **1-Click Verified Doctor Selector** & **Time-Bound Access** (`Permanent`, `24h`, `7d`, `30d`)<br>• Filename search, category filters, **Access History** audit log & **CSV Export** |
+| **🩺 Doctor (`/doctor`)** | • **Shared Patients** quick-select bar (zero manual address copy-pasting)<br>• **In-Browser Preview Modal** (Images & PDFs) with **SHA-256 Verified** badge<br>• **Two-Way Clinical Flow:** Issue encrypted prescriptions/reports directly to patients |
 
 ---
 
@@ -60,33 +53,38 @@ flowchart LR
     IPFS -->|"7. Fetch Ciphertext, Decrypt & Verify SHA-256"| D
 ```
 
+### Cryptographic Lifecycle
+1. **Master Key Derivation:** User signs a deterministic message via MetaMask `personal_sign`, deriving an **AES-256-GCM Master Key** via **PBKDF2** (100,000 iterations, SHA-256), cached per tab in `sessionStorage`.
+2. **Per-File Encryption:** Each uploaded file is hashed (`SHA-256`) and encrypted with a fresh random **256-bit AES-GCM Data Encryption Key (DEK)** and a 12-byte random IV.
+3. **Asymmetric Key Wrapping & Backup:** Users generate a **2048-bit RSA-OAEP** keypair in-browser. The public key and signature-encrypted private key backup are stored on-chain (`registerEncryptionKeys`) for cross-device recovery.
+
 ---
 
-## 🛡️ Security & Threat Model
+## 🔐 Security & Threat Model
 
 | Threat / Requirement | MediChain Mitigation |
 | :--- | :--- |
-| **Public IPFS Storage** | Files are encrypted client-side with a fresh random 256-bit AES-GCM key and 12-byte IV before upload. |
-| **Public Wallet Addresses** | Master keys are derived from a secret `personal_sign` ECDSA signature via PBKDF2, never from public addresses. |
-| **File Tampering / Corruption** | Plaintext `bytes32` SHA-256 hash is stored on-chain and re-verified in-browser upon decryption. |
-| **Unauthorized Practitioners** | Smart contract enforces `doctorProfiles[doctor].isVerified` (Admin-only) and `hasAccess(recordId, doctor)`. |
-| **Indefinite Access Exposure** | Patients can set `permissionExpiry` (`24h`, `7d`, `30d`) or call `revokeAccess()`, which deletes `sharedEncryptedKeys`. |
-| **Auditability** | Every retrieval via `getRecord()` appends an `AccessLog` entry and emits `RecordAccessed(recordId, doctor)`. |
+| **Public IPFS Exposure** | Only AES-256-GCM ciphertext is pinned to IPFS; keys never leave the client unencrypted. |
+| **Public Wallet Addresses** | Master keys are derived from secret `personal_sign` signatures, never from public `0x...` addresses. |
+| **File Tampering** | Plaintext `bytes32` SHA-256 hash stored on-chain is re-computed and verified in-browser after decryption. |
+| **Unauthorized Access** | Smart contract enforces `doctorProfiles[doctor].isVerified` and `hasAccess(recordId, doctor)`. |
+| **Stale Permissions** | Patients can set `permissionExpiry` (`24h`, `7d`, `30d`) or call `revokeAccess()`, deleting `sharedEncryptedKeys`. |
+| **Auditability** | Every retrieval via `getRecord()` appends an immutable `AccessLog` and emits `RecordAccessed`. |
 
 ---
 
-## 📜 Smart Contract Overview (`MediChain.sol`)
+## 📜 Smart Contract API (`MediChain.sol`)
 
-| Function | Caller | Description |
+| Function | Caller | Purpose |
 | :--- | :--- | :--- |
 | `verifyDoctor(doctor, name, specialty)` | Admin | Whitelists a doctor wallet with clinical profile metadata. |
-| `revokeDoctor(doctor)` | Admin | Revokes a doctor's verified status. |
-| `registerEncryptionKeys(pubKey, encPrivKey)` | Any User | Registers RSA-OAEP public key and encrypted private key backup. |
-| `uploadRecord(cid, fileName, category, fileHash, ownerKey)` | Patient | Stores encrypted record metadata, SHA-256 hash, and wrapped DEK. |
+| `revokeDoctor(doctor)` | Admin | Revokes a doctor's platform verification. |
+| `registerEncryptionKeys(pubKey, encPrivKey)` | Any User | Stores RSA-OAEP public key & encrypted private key backup. |
+| `uploadRecord(cid, fileName, category, fileHash, ownerKey)` | Patient | Anchors encrypted record metadata, SHA-256 hash & wrapped DEK. |
 | `uploadRecordForPatient(patient, cid, fileName, category, fileHash, patientKey, doctorKey)` | Verified Doctor | Issues an encrypted prescription/report to a patient's inbox. |
-| `grantAccess(recordId, doctor, durationSeconds, doctorKey)` | Patient | Grants permanent or time-bound access with an RSA-wrapped DEK. |
+| `grantAccess(recordId, doctor, durationSeconds, doctorKey)` | Patient | Grants permanent or time-bound access with RSA-wrapped DEK. |
 | `revokeAccess(recordId, doctor)` | Patient | Revokes access and deletes the doctor's wrapped key. |
-| `getRecord(recordId)` | Patient / Permitted Doctor | Enforces authorization + expiry and logs doctor access on-chain. |
+| `getRecord(recordId)` | Patient / Permitted Doctor | Verifies authorization & expiry, then logs access on-chain. |
 
 ---
 
@@ -95,7 +93,8 @@ flowchart LR
 - **Frontend:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, Lucide Icons
 - **Web3:** Wagmi v3, Viem v2, MetaMask SDK
 - **Smart Contracts:** Solidity `^0.8.24`, Hardhat, Chai / Mocha Unit Tests
-- **Storage & Cryptography:** Pinata IPFS API, Browser Web Crypto API (`AES-GCM`, `PBKDF2`, `RSA-OAEP`, `SHA-256`)
+- **Storage & Crypto:** Pinata IPFS API, Browser Web Crypto API (`AES-GCM`, `PBKDF2`, `RSA-OAEP`, `SHA-256`)
+- **CI/CD:** GitHub Actions (Automated Hardhat Tests + ESLint + Next.js Production Build)
 
 ---
 
@@ -103,6 +102,8 @@ flowchart LR
 
 ```text
 medichain-main/
+├── .github/workflows/
+│   └── ci.yml                      # Automated Hardhat tests & Next.js build CI
 ├── contracts/                      # Hardhat & Solidity Smart Contracts
 │   ├── contracts/
 │   │   └── MediChain.sol           # Zero-Trust E2EE, doctor profiles, expiry & audit logs
@@ -112,29 +113,28 @@ medichain-main/
 │   │   └── MediChain.test.js       # Automated Hardhat + Chai unit tests
 │   ├── hardhat.config.js           # Solidity 0.8.24 & network configuration
 │   └── package.json
-│
 ├── web/                            # Next.js 16 (App Router) Frontend
 │   ├── src/
 │   │   ├── app/
-│   │   │   ├── admin/page.tsx      # Admin Portal (verify/revoke doctors + profiles)
+│   │   │   ├── admin/page.tsx      # Admin Portal (verify/revoke doctors + directory)
 │   │   │   ├── doctor/page.tsx     # Doctor Portal (RSA setup, preview, two-way Rx)
 │   │   │   ├── patient/
-│   │   │   │   ├── page.tsx        # Patient Portal (records, expiry, audit history)
+│   │   │   │   ├── page.tsx        # Patient Portal (search, expiry, audit CSV export)
 │   │   │   │   └── upload/page.tsx # Client-side AES-GCM + SHA-256 upload
 │   │   │   ├── api/upload/route.ts # Pinata IPFS pinning API route
-│   │   │   ├── layout.tsx          # App shell & navigation
-│   │   │   └── page.tsx            # Landing & role-based redirect
+│   │   │   ├── layout.tsx          # App shell & active navigation
+│   │   │   └── page.tsx            # Landing page with live on-chain stats
 │   │   ├── components/
+│   │   │   ├── NavbarLinks.tsx
 │   │   │   ├── WalletConnectButton.tsx
 │   │   │   └── Web3Provider.tsx
 │   │   └── lib/
-│   │       ├── contract.ts         # Contract ABI, Wagmi config & categories
+│   │       ├── contract.ts         # Contract ABI, Wagmi config & error formatter
 │   │       ├── crypto.ts           # Web Crypto (PBKDF2, AES-GCM, RSA-OAEP, SHA-256)
-│   │       └── ipfs.ts             # IPFS upload & gateway fetch helpers
+│   │       ├── ipfs.ts             # IPFS upload & gateway fetch helpers
+│   │       └── useIsMounted.ts     # SSR hydration-safe mount hook
 │   ├── .env.example                # Environment variables template
-│   ├── .env.local                  # Local secrets (gitignored)
 │   └── package.json
-│
 ├── .gitignore
 └── README.md
 ```
@@ -148,7 +148,7 @@ medichain-main/
 - [MetaMask](https://metamask.io/) browser extension
 - Free [Pinata](https://app.pinata.cloud/) account (for `PINATA_JWT`)
 
-### 2. Install Dependencies & Run Smart Contract Tests
+### 2. Install & Run Smart Contract Tests
 ```bash
 cd contracts
 npm install
@@ -170,7 +170,7 @@ npx hardhat run scripts/deploy.js --network localhost
 ```
 
 ### 4. Configure Environment & Start Frontend
-Copy `web/.env.example` to `web/.env.local` and fill in your deployed contract address and Pinata credentials:
+Copy `web/.env.example` to `web/.env.local` and add your deployed contract address and Pinata credentials:
 ```env
 NEXT_PUBLIC_CONTRACT_ADDRESS=0x5FbDB2315678afecb367f032d93F642f64180aa3
 NEXT_PUBLIC_CHAIN_ID=31337
@@ -180,7 +180,7 @@ PINATA_API_SECRET=your_pinata_api_secret
 PINATA_JWT=your_pinata_jwt
 ```
 
-Start the Next.js development server:
+Start the frontend:
 ```bash
 cd web
 npm install
@@ -189,22 +189,22 @@ npm run dev
 Open **[http://localhost:3000](http://localhost:3000)** in your browser.
 
 ### 5. MetaMask Configuration
-1. Add the local network manually:
+1. Add a custom network:
    - **Network Name:** `Hardhat Local`
    - **RPC URL:** `http://127.0.0.1:8545`
    - **Chain ID:** `31337`
    - **Currency Symbol:** `ETH`
 2. Import **Account #0 (Admin)**, **Account #1 (Patient)**, and **Account #2 (Doctor)** using their Private Keys from Terminal 1.
-3. **Important on Restarts:** Whenever you restart `npx hardhat node`, open MetaMask → **Settings → Advanced → Clear activity tab data** for each imported account to reset cached nonces.
+3. **Note on Restarts:** Whenever you restart `npx hardhat node`, open MetaMask → **Settings → Advanced → Clear activity tab data** on each imported account to reset cached nonces.
 
 ---
 
-## 🧪 End-to-End Demo Walkthrough
+## 🧪 End-to-End Walkthrough
 
-1. **Admin (`Account #0`) → `/admin`:** Enter Account #2's address, Doctor Name (e.g., `Dr. Parth Sen`), and Department (`Cardiology`), then click **Verify Doctor**.
-2. **Doctor (`Account #2`) → `/doctor`:** Click **Enable Encrypted Access** to generate an RSA-OAEP keypair and register the public key + encrypted backup on-chain.
-3. **Patient (`Account #1`) → `/patient`:** Click **Enable Encrypted Inbox** so doctors can send encrypted prescriptions directly.
+1. **Admin (`Account #0`) → `/admin`:** Verify Account #2 with a Name (e.g., `Dr. Parth Sen`) and Department (`Cardiology`).
+2. **Doctor (`Account #2`) → `/doctor`:** Click **Enable Encrypted Access** to generate and register an RSA-OAEP keypair + encrypted backup.
+3. **Patient (`Account #1`) → `/patient`:** Click **Enable Encrypted Inbox** so doctors can send encrypted prescriptions.
 4. **Patient (`Account #1`) → `/patient/upload`:** Select a category, choose a PDF/image, authorize the session signature, and upload.
-5. **Patient (`Account #1`) → `/patient`:** Click **Manage Access**, select the verified doctor from the list, choose a duration (`Permanent`, `24 Hours`, `7 Days`, or `30 Days`), and click **Grant Access**.
-6. **Doctor (`Account #2`) → `/doctor`:** Click the patient's chip under **Shared Patients**, then click **Preview** (in-browser modal with **SHA-256 Verified** badge) or **Decrypt & Download**. Optionally click **Send Prescription / Report** to test two-way clinical sharing.
-7. **Patient (`Account #1`) → `/patient`:** View the doctor-issued prescription under **My Records** and inspect the immutable **Access History** audit log.
+5. **Patient (`Account #1`) → `/patient`:** Click **Manage Access**, pick the verified doctor from the list, select a duration (`Permanent`, `24h`, `7d`, or `30d`), and click **Grant Access**.
+6. **Doctor (`Account #2`) → `/doctor`:** Select the patient under **Shared Patients**, then click **Preview** (in-browser modal with **SHA-256 Verified** badge) or **Decrypt & Download**. Optionally click **Send Prescription / Report** to test two-way clinical sharing.
+7. **Patient (`Account #1`) → `/patient`:** View the doctor-issued prescription under **My Records**, inspect the **Access History** tab, and click **Export CSV**.
