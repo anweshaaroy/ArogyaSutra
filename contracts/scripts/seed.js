@@ -37,7 +37,19 @@ const INSURER_COMPANIES = [
   "Kotak Mahindra Health",
   "Cholamandalam MS Health",
   "New India Assurance",
+  "Oriental Health Guard",
+  "United India MediCare",
+  "National Insurance Care",
+  "Future Generali Health",
+  "IFFCO Tokio Health",
+  "Royal Sundaram Lifeline",
+  "Digit Health Plus",
+  "Acko Platinum Health",
+  "GoDigit Care Shield",
+  "Navi Health Protect",
 ];
+
+const REGIONS = ["North", "South", "East", "West", "Central"];
 
 const POLICY_TIERS = [
   { suffix: "Essential Care", cover: 300000, premium: 4500, years: 1 },
@@ -60,9 +72,9 @@ async function main() {
     process.env.CONTRACT_ADDRESS || DEFAULT_CONTRACT_ADDRESS;
 
   const signers = await ethers.getSigners();
-  if (signers.length < 101) {
+  if (signers.length < 251) {
     throw new Error(
-      `Only ${signers.length} accounts found. Restart 'npx hardhat node' so hardhat.config.js (count: 110) takes effect.`
+      `Only ${signers.length} accounts found. Restart 'npx hardhat node' so hardhat.config.js (count: 260) takes effect.`
     );
   }
 
@@ -77,27 +89,27 @@ async function main() {
   let insurerCount = 0;
   let policyCount = 0;
 
-  // 1. Seed 40 Patients (Accounts #1 to #40)
-  for (let i = 1; i <= 40; i++) {
+  // 1. Seed 100 Patients (Accounts #1 to #100)
+  for (let i = 1; i <= 100; i++) {
     const first = FIRST_NAMES[(i - 1) % FIRST_NAMES.length];
     const last = LAST_NAMES[(i * 3) % LAST_NAMES.length];
     const name = `${first} ${last}`;
     const email = `patient${i}.${first.toLowerCase()}@medichain.com`;
-    const age = 20 + (i % 45);
+    const age = 18 + (i % 50);
     if (await safeRegister(medichain, signers[i], 1, name, email, age)) {
       patientCount++;
     }
   }
 
-  // 2. Seed 45 Doctors (Accounts #41 to #85)
+  // 2. Seed 100 Doctors (Accounts #101 to #200)
   const sampleDoctors = [];
-  for (let i = 41; i <= 85; i++) {
-    const idx = i - 40;
+  for (let i = 101; i <= 200; i++) {
+    const idx = i - 100;
     const first = FIRST_NAMES[(idx + 7) % FIRST_NAMES.length];
     const last = LAST_NAMES[(idx * 5) % LAST_NAMES.length];
     const name = `Dr. ${first} ${last}`;
     const email = `dr.${first.toLowerCase()}${idx}@medichain.com`;
-    const age = 29 + (idx % 30);
+    const age = 28 + (idx % 35);
     if (await safeRegister(medichain, signers[i], 2, name, email, age)) {
       doctorCount++;
     }
@@ -106,13 +118,17 @@ async function main() {
     }
   }
 
-  // 3. Seed 15 Insurance Providers (Accounts #86 to #100) + 2 Policies each (30 total)
+  // 3. Seed 50 Insurance Providers (Accounts #201 to #250) + 2 Policies each (100 total)
   const sampleInsurers = [];
-  for (let i = 86; i <= 100; i++) {
-    const idx = i - 86;
-    const company = INSURER_COMPANIES[idx];
-    const slug = company.toLowerCase().replace(/[^a-z0-9]+/g, ".");
-    const email = `claims.${slug}@medichain.com`;
+  for (let i = 201; i <= 250; i++) {
+    const idx = i - 201;
+    const baseCompany = INSURER_COMPANIES[idx % INSURER_COMPANIES.length];
+    const company =
+      idx < INSURER_COMPANIES.length
+        ? baseCompany
+        : `${baseCompany} (${REGIONS[idx % REGIONS.length]})`;
+    const slug = baseCompany.toLowerCase().replace(/[^a-z0-9]+/g, ".");
+    const email = `claims.${slug}${idx + 1}@medichain.com`;
     const age = 10 + (idx % 25);
 
     const registered = await safeRegister(medichain, signers[i], 3, company, email, age);
@@ -120,7 +136,7 @@ async function main() {
       insurerCount++;
       for (let t = 0; t < 2; t++) {
         const tier = POLICY_TIERS[(idx + t) % POLICY_TIERS.length];
-        const policyName = `${company.split(" ")[0]} ${tier.suffix}`;
+        const policyName = `${baseCompany.split(" ")[0]} ${tier.suffix}`;
         const tx = await medichain
           .connect(signers[i])
           .createPolicy(policyName, tier.cover, tier.premium, tier.years);
@@ -128,15 +144,15 @@ async function main() {
         policyCount++;
       }
     }
-    if (sampleInsurers.length < 5) {
+    if (sampleInsurers.length < 10) {
       sampleInsurers.push({ account: `#${i}`, company, email, address: signers[i].address });
     }
   }
 
   console.log("Seed complete!");
-  console.log(`- Patients registered: ${patientCount} (Accounts #1 - #40)`);
-  console.log(`- Doctors registered:  ${doctorCount} (Accounts #41 - #85)`);
-  console.log(`- Insurers registered: ${insurerCount} (Accounts #86 - #100)`);
+  console.log(`- Patients registered: ${patientCount} (Accounts #1 - #100)`);
+  console.log(`- Doctors registered:  ${doctorCount} (Accounts #101 - #200)`);
+  console.log(`- Insurers registered: ${insurerCount} (Accounts #201 - #250)`);
   console.log(`- Policies created:    ${policyCount}\n`);
 
   console.log("Sample Doctor Emails (use in Patient Dashboard -> Share Medical Record):");

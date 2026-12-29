@@ -19,7 +19,7 @@ export default {
   networks: {
     hardhat: {
       accounts: {
-        count: 110,
+        count: 260,
       },
     },
     localhost: {
