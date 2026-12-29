@@ -72,9 +72,9 @@ async function main() {
     process.env.CONTRACT_ADDRESS || DEFAULT_CONTRACT_ADDRESS;
 
   const signers = await ethers.getSigners();
-  if (signers.length < 251) {
+  if (signers.length < 300) {
     throw new Error(
-      `Only ${signers.length} accounts found. Restart 'npx hardhat node' so hardhat.config.js (count: 260) takes effect.`
+      `Only ${signers.length} accounts found. Restart 'npx hardhat node' so hardhat.config.js (count: 300) takes effect.`
     );
   }
 
@@ -82,29 +82,32 @@ async function main() {
   const medichain = MediChain.attach(contractAddress);
 
   console.log(`Seeding MediChain at ${contractAddress}...`);
-  console.log(`Note: Account #0 (${signers[0].address}) is left untouched for your manual testing.\n`);
+  console.log(
+    `Note: Accounts #0 - #49 (50 wallets) are left untouched for manual testing.\n`
+  );
 
   let patientCount = 0;
   let doctorCount = 0;
   let insurerCount = 0;
   let policyCount = 0;
 
-  // 1. Seed 100 Patients (Accounts #1 to #100)
-  for (let i = 1; i <= 100; i++) {
-    const first = FIRST_NAMES[(i - 1) % FIRST_NAMES.length];
-    const last = LAST_NAMES[(i * 3) % LAST_NAMES.length];
+  // 1. Seed 100 Patients (Accounts #50 to #149)
+  for (let i = 50; i <= 149; i++) {
+    const idx = i - 49;
+    const first = FIRST_NAMES[(idx - 1) % FIRST_NAMES.length];
+    const last = LAST_NAMES[(idx * 3) % LAST_NAMES.length];
     const name = `${first} ${last}`;
-    const email = `patient${i}.${first.toLowerCase()}@medichain.com`;
-    const age = 18 + (i % 50);
+    const email = `patient${idx}.${first.toLowerCase()}@medichain.com`;
+    const age = 18 + (idx % 50);
     if (await safeRegister(medichain, signers[i], 1, name, email, age)) {
       patientCount++;
     }
   }
 
-  // 2. Seed 100 Doctors (Accounts #101 to #200)
+  // 2. Seed 100 Doctors (Accounts #150 to #249)
   const sampleDoctors = [];
-  for (let i = 101; i <= 200; i++) {
-    const idx = i - 100;
+  for (let i = 150; i <= 249; i++) {
+    const idx = i - 149;
     const first = FIRST_NAMES[(idx + 7) % FIRST_NAMES.length];
     const last = LAST_NAMES[(idx * 5) % LAST_NAMES.length];
     const name = `Dr. ${first} ${last}`;
@@ -118,10 +121,10 @@ async function main() {
     }
   }
 
-  // 3. Seed 50 Insurance Providers (Accounts #201 to #250) + 2 Policies each (100 total)
+  // 3. Seed 50 Insurance Providers (Accounts #250 to #299) + 2 Policies each (100 total)
   const sampleInsurers = [];
-  for (let i = 201; i <= 250; i++) {
-    const idx = i - 201;
+  for (let i = 250; i <= 299; i++) {
+    const idx = i - 250;
     const baseCompany = INSURER_COMPANIES[idx % INSURER_COMPANIES.length];
     const company =
       idx < INSURER_COMPANIES.length
@@ -150,10 +153,11 @@ async function main() {
   }
 
   console.log("Seed complete!");
-  console.log(`- Patients registered: ${patientCount} (Accounts #1 - #100)`);
-  console.log(`- Doctors registered:  ${doctorCount} (Accounts #101 - #200)`);
-  console.log(`- Insurers registered: ${insurerCount} (Accounts #201 - #250)`);
-  console.log(`- Policies created:    ${policyCount}\n`);
+  console.log(`- Free for manual testing: Accounts #0 - #49 (50 accounts)`);
+  console.log(`- Patients registered:     ${patientCount} (Accounts #50 - #149)`);
+  console.log(`- Doctors registered:      ${doctorCount} (Accounts #150 - #249)`);
+  console.log(`- Insurers registered:     ${insurerCount} (Accounts #250 - #299)`);
+  console.log(`- Policies created:        ${policyCount}\n`);
 
   console.log("Sample Doctor Emails (use in Patient Dashboard -> Share Medical Record):");
   console.table(sampleDoctors);

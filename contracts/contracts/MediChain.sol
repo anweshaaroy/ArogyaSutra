@@ -92,6 +92,7 @@ contract MediChain {
     mapping(address => User) public users;
     mapping(string => address) public emailToAddress;
 
+    address[] private doctorAddresses;
     address[] private insurerAddresses;
     Policy[] private policies;
     BillingTx[] private transactions;
@@ -171,7 +172,9 @@ contract MediChain {
         });
         emailToAddress[_email] = msg.sender;
 
-        if (role == Designation.InsuranceProvider) {
+        if (role == Designation.Doctor) {
+            doctorAddresses.push(msg.sender);
+        } else if (role == Designation.InsuranceProvider) {
             insurerAddresses.push(msg.sender);
         }
 
@@ -454,6 +457,14 @@ contract MediChain {
         address _patient
     ) public view returns (MedicalRecord[] memory) {
         return patientRecords[_patient];
+    }
+
+    function getAllDoctors() public view returns (User[] memory) {
+        User[] memory result = new User[](doctorAddresses.length);
+        for (uint256 i = 0; i < doctorAddresses.length; i++) {
+            result[i] = users[doctorAddresses[i]];
+        }
+        return result;
     }
 
     function getAllInsurers() public view returns (User[] memory) {
