@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import Link from "next/link";
 import "./globals.css";
-import { NavbarLinks } from "@/components/NavbarLinks";
-import { WalletConnectButton } from "@/components/WalletConnectButton";
+import { Navbar } from "@/components/Navbar";
 import { Web3Provider } from "@/components/Web3Provider";
 
 const geistSans = Geist({
@@ -17,8 +15,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "MediChain - Decentralized Medical Records",
-  description: "A secure and decentralized medical record system",
+  title: "MediChain - Blockchain Medical Records & Insurance",
+  description:
+    "Secure decentralized medical record sharing and health insurance management on Ethereum & IPFS.",
 };
 
 export default function RootLayout({
@@ -29,37 +28,13 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased min-h-screen bg-[#09090b] text-zinc-100 flex flex-col`}
+        className={`${geistSans.variable} ${geistMono.variable} antialiased min-h-screen bg-white text-slate-800 flex flex-col`}
       >
         <Web3Provider>
-          <div className="flex flex-col min-h-screen">
-            <header className="border-b border-zinc-800 bg-zinc-950/50 backdrop-blur-md sticky top-0 z-50">
-              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-                <div className="flex items-center gap-8">
-                  <Link
-                    href="/"
-                    className="flex items-center gap-3 hover:opacity-80 transition-opacity"
-                  >
-                    <div className="w-8 h-8 bg-gradient-to-br from-cyan-500 to-blue-600 rounded-lg flex items-center justify-center text-white font-black text-lg shadow-sm ring-1 ring-white/10">
-                      M
-                    </div>
-                    <h1 className="text-xl font-bold tracking-tight text-zinc-100">
-                      MediChain
-                    </h1>
-                  </Link>
-
-                  <NavbarLinks />
-                </div>
-                <WalletConnectButton />
-              </div>
-            </header>
-            <main className="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 w-full">
-              {children}
-            </main>
-            <footer className="border-t border-zinc-800 py-6 text-center text-sm text-zinc-500">
-              © 2026 MediChain System
-            </footer>
-          </div>
+          <Navbar />
+          <main className="flex-grow max-w-6xl mx-auto px-4 sm:px-6 py-8 w-full">
+            {children}
+          </main>
         </Web3Provider>
       </body>
     </html>
