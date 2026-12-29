@@ -2,315 +2,516 @@
 pragma solidity ^0.8.24;
 
 contract MediChain {
-    struct MedicalRecord {
-        string ipfsCid;
-        string fileName;
-        string category;
-        bytes32 fileHash;
-        uint256 timestamp;
-        address patient;
-        address uploadedBy;
-        string ownerEncryptedKey;
-        bool isOwnerKeyRsa;
+    enum Designation {
+        None,
+        Patient,
+        Doctor,
+        InsuranceProvider
     }
 
-    struct DoctorProfile {
+    enum TxStatus {
+        Pending,
+        Settled
+    }
+
+    enum ClaimStatus {
+        Pending,
+        Approved,
+        Rejected
+    }
+
+    struct User {
+        address wallet;
+        Designation designation;
         string name;
-        string specialty;
-        bool isVerified;
+        string email;
+        uint256 age;
+        bool exists;
     }
 
-    struct AccessLog {
+    struct MedicalRecord {
+        uint256 id;
         address doctor;
-        uint256 recordId;
+        string doctorEmail;
+        string disease;
+        string treatment;
+        uint256 charges;
+        string ipfsCid;
         uint256 timestamp;
     }
 
-    address public admin;
-    mapping(address => DoctorProfile) public doctorProfiles;
-    mapping(address => string) public encryptionPublicKeys;
-    mapping(address => string) public encryptedPrivateKeys;
-    MedicalRecord[] public records;
+    struct Policy {
+        uint256 id;
+        address insurer;
+        string insurerName;
+        string insurerEmail;
+        string name;
+        uint256 coverValue;
+        uint256 yearlyPremium;
+        uint256 periodYears;
+    }
 
-    // recordId => doctor => hasPermission
-    mapping(uint256 => mapping(address => bool)) public permissions;
-    // recordId => doctor => expiry timestamp (0 = permanent)
-    mapping(uint256 => mapping(address => uint256)) public permissionExpiry;
-    // recordId => doctor => RSA-OAEP wrapped AES file key
-    mapping(uint256 => mapping(address => string)) public sharedEncryptedKeys;
+    struct PatientPolicy {
+        uint256 policyId;
+        address insurer;
+        string insurerName;
+        string insurerEmail;
+        string policyName;
+        uint256 periodYears;
+        uint256 remainingCover;
+        uint256 yearlyPremium;
+        bool active;
+    }
 
-    AccessLog[] public accessLogs;
+    struct BillingTx {
+        uint256 id;
+        address patient;
+        string patientEmail;
+        address doctor;
+        string doctorEmail;
+        uint256 amount;
+        TxStatus status;
+    }
 
-    event RecordUploaded(
-        uint256 indexed recordId,
-        address indexed patient,
-        address indexed uploadedBy,
-        string category
-    );
-    event AccessGranted(
-        uint256 indexed recordId,
-        address indexed doctor,
-        uint256 expiresAt
-    );
-    event AccessRevoked(uint256 indexed recordId, address indexed doctor);
-    event RecordAccessed(uint256 indexed recordId, address indexed doctor);
-    event DoctorVerified(
-        address indexed doctor,
+    struct Claim {
+        uint256 id;
+        address patient;
+        string patientEmail;
+        address doctor;
+        string doctorEmail;
+        uint256 policyId;
+        string policyName;
+        uint256 amount;
+        uint256 txId;
+        ClaimStatus status;
+    }
+
+    // Conversion: 1 INR = 1e12 wei (0.000001 ETH), keeping local & testnet tx affordable
+    uint256 public constant WEI_PER_INR = 1e12;
+
+    mapping(address => User) public users;
+    mapping(string => address) public emailToAddress;
+
+    address[] private insurerAddresses;
+    Policy[] private policies;
+    BillingTx[] private transactions;
+    Claim[] private claims;
+
+    // patient => records
+    mapping(address => MedicalRecord[]) private patientRecords;
+    // patient => doctor => hasAccess
+    mapping(address => mapping(address => bool)) public doctorAccess;
+    mapping(address => address[]) private patientDoctors;
+    mapping(address => address[]) private doctorPatients;
+
+    // patient => active policy
+    mapping(address => PatientPolicy) public patientPolicies;
+    // insurer => customers
+    mapping(address => address[]) private insurerCustomers;
+    mapping(address => mapping(address => bool)) private isInsurerCustomer;
+
+    // user => transaction IDs
+    mapping(address => uint256[]) private userTxIds;
+    // insurer => claim IDs
+    mapping(address => uint256[]) private insurerClaimIds;
+
+    event UserRegistered(
+        address indexed wallet,
+        Designation designation,
         string name,
-        string specialty
+        string email
     );
-    event DoctorRevoked(address indexed doctor);
-    event EncryptionKeysRegistered(address indexed user);
+    event AccessGranted(address indexed patient, address indexed doctor);
+    event AccessRevoked(address indexed patient, address indexed doctor);
+    event DiagnosisAdded(
+        address indexed patient,
+        address indexed doctor,
+        uint256 charges,
+        string ipfsCid
+    );
+    event PolicyCreated(
+        uint256 indexed policyId,
+        address indexed insurer,
+        string name
+    );
+    event PolicyPurchased(
+        address indexed patient,
+        uint256 indexed policyId,
+        address indexed insurer
+    );
+    event BillPaid(uint256 indexed txId, address indexed patient, uint256 amount);
+    event ClaimUpdated(uint256 indexed claimId, ClaimStatus status);
 
-    modifier onlyAdmin() {
-        require(msg.sender == admin, "Only admin can call this function");
-        _;
-    }
-
-    constructor() {
-        admin = msg.sender;
-    }
-
-    function registerEncryptionKeys(
-        string memory _publicKey,
-        string memory _encryptedPrivateKey
-    ) public {
-        require(bytes(_publicKey).length > 0, "Public key cannot be empty");
-        require(
-            bytes(_encryptedPrivateKey).length > 0,
-            "Encrypted private key cannot be empty"
-        );
-        encryptionPublicKeys[msg.sender] = _publicKey;
-        encryptedPrivateKeys[msg.sender] = _encryptedPrivateKey;
-        emit EncryptionKeysRegistered(msg.sender);
-    }
-
-    function verifiedDoctors(address _doctor) public view returns (bool) {
-        return doctorProfiles[_doctor].isVerified;
-    }
-
-    function verifyDoctor(
-        address _doctor,
+    function register(
+        uint8 _designation,
         string memory _name,
-        string memory _specialty
-    ) public onlyAdmin {
-        require(_doctor != address(0), "Invalid doctor address");
-        doctorProfiles[_doctor] = DoctorProfile({
-            name: bytes(_name).length > 0 ? _name : "Verified Doctor",
-            specialty: bytes(_specialty).length > 0 ? _specialty : "General",
-            isVerified: true
+        string memory _email,
+        uint256 _age
+    ) public {
+        require(!users[msg.sender].exists, "Wallet already registered");
+        require(
+            _designation >= 1 && _designation <= 3,
+            "Invalid designation"
+        );
+        require(bytes(_name).length > 0, "Name required");
+        require(bytes(_email).length > 0, "Email required");
+        require(
+            emailToAddress[_email] == address(0),
+            "Email already registered"
+        );
+
+        Designation role = Designation(_designation);
+        users[msg.sender] = User({
+            wallet: msg.sender,
+            designation: role,
+            name: _name,
+            email: _email,
+            age: _age,
+            exists: true
         });
-        emit DoctorVerified(
-            _doctor,
-            doctorProfiles[_doctor].name,
-            doctorProfiles[_doctor].specialty
-        );
-    }
+        emailToAddress[_email] = msg.sender;
 
-    function revokeDoctor(address _doctor) public onlyAdmin {
-        doctorProfiles[_doctor].isVerified = false;
-        emit DoctorRevoked(_doctor);
-    }
-
-    function uploadRecord(
-        string memory _cid,
-        string memory _fileName,
-        string memory _category,
-        bytes32 _fileHash,
-        string memory _ownerEncryptedKey
-    ) public {
-        require(bytes(_cid).length > 0, "CID cannot be empty");
-        require(_fileHash != bytes32(0), "File hash cannot be empty");
-        require(
-            bytes(_ownerEncryptedKey).length > 0,
-            "Encrypted key cannot be empty"
-        );
-
-        uint256 recordId = records.length;
-        string memory category = bytes(_category).length > 0
-            ? _category
-            : "General";
-
-        records.push(
-            MedicalRecord({
-                ipfsCid: _cid,
-                fileName: _fileName,
-                category: category,
-                fileHash: _fileHash,
-                timestamp: block.timestamp,
-                patient: msg.sender,
-                uploadedBy: msg.sender,
-                ownerEncryptedKey: _ownerEncryptedKey,
-                isOwnerKeyRsa: false
-            })
-        );
-        emit RecordUploaded(recordId, msg.sender, msg.sender, category);
-    }
-
-    function uploadRecordForPatient(
-        address _patient,
-        string memory _cid,
-        string memory _fileName,
-        string memory _category,
-        bytes32 _fileHash,
-        string memory _patientRsaEncryptedKey,
-        string memory _doctorRsaEncryptedKey
-    ) public {
-        require(
-            doctorProfiles[msg.sender].isVerified,
-            "Only verified doctors can issue records"
-        );
-        require(_patient != address(0), "Invalid patient address");
-        require(
-            bytes(encryptionPublicKeys[_patient]).length > 0,
-            "Patient has not enabled encrypted inbox"
-        );
-        require(bytes(_cid).length > 0, "CID cannot be empty");
-        require(_fileHash != bytes32(0), "File hash cannot be empty");
-        require(
-            bytes(_patientRsaEncryptedKey).length > 0 &&
-                bytes(_doctorRsaEncryptedKey).length > 0,
-            "Encrypted keys required"
-        );
-
-        uint256 recordId = records.length;
-        string memory category = bytes(_category).length > 0
-            ? _category
-            : "Prescription";
-
-        records.push(
-            MedicalRecord({
-                ipfsCid: _cid,
-                fileName: _fileName,
-                category: category,
-                fileHash: _fileHash,
-                timestamp: block.timestamp,
-                patient: _patient,
-                uploadedBy: msg.sender,
-                ownerEncryptedKey: _patientRsaEncryptedKey,
-                isOwnerKeyRsa: true
-            })
-        );
-
-        // Issuing doctor retains access unless patient revokes it
-        permissions[recordId][msg.sender] = true;
-        permissionExpiry[recordId][msg.sender] = 0;
-        sharedEncryptedKeys[recordId][msg.sender] = _doctorRsaEncryptedKey;
-
-        emit RecordUploaded(recordId, _patient, msg.sender, category);
-        emit AccessGranted(recordId, msg.sender, 0);
-    }
-
-    function grantAccess(
-        uint256 _recordId,
-        address _doctor,
-        uint256 _durationSeconds,
-        string memory _encryptedKey
-    ) public {
-        require(_recordId < records.length, "Record does not exist");
-        require(
-            records[_recordId].patient == msg.sender,
-            "Only patient owner can grant access"
-        );
-        require(
-            doctorProfiles[_doctor].isVerified,
-            "Can only grant access to verified doctors"
-        );
-        require(
-            bytes(_encryptedKey).length > 0,
-            "Encrypted key for doctor required"
-        );
-
-        permissions[_recordId][_doctor] = true;
-        uint256 expiresAt = _durationSeconds > 0
-            ? block.timestamp + _durationSeconds
-            : 0;
-        permissionExpiry[_recordId][_doctor] = expiresAt;
-        sharedEncryptedKeys[_recordId][_doctor] = _encryptedKey;
-
-        emit AccessGranted(_recordId, _doctor, expiresAt);
-    }
-
-    function revokeAccess(uint256 _recordId, address _doctor) public {
-        require(_recordId < records.length, "Record does not exist");
-        require(
-            records[_recordId].patient == msg.sender,
-            "Only patient owner can revoke access"
-        );
-
-        permissions[_recordId][_doctor] = false;
-        permissionExpiry[_recordId][_doctor] = 0;
-        delete sharedEncryptedKeys[_recordId][_doctor];
-        emit AccessRevoked(_recordId, _doctor);
-    }
-
-    function hasAccess(
-        uint256 _recordId,
-        address _doctor
-    ) public view returns (bool) {
-        if (_recordId >= records.length) return false;
-        if (!doctorProfiles[_doctor].isVerified) return false;
-        if (!permissions[_recordId][_doctor]) return false;
-
-        uint256 expiry = permissionExpiry[_recordId][_doctor];
-        if (expiry != 0 && block.timestamp > expiry) {
-            return false;
+        if (role == Designation.InsuranceProvider) {
+            insurerAddresses.push(msg.sender);
         }
-        return true;
+
+        emit UserRegistered(msg.sender, role, _name, _email);
     }
 
-    function getRecord(
-        uint256 _recordId
-    ) public returns (MedicalRecord memory) {
-        require(_recordId < records.length, "Record does not exist");
-        MedicalRecord memory record = records[_recordId];
-
-        bool isOwner = (record.patient == msg.sender);
-        bool isPermittedDoctor = hasAccess(_recordId, msg.sender);
-
+    function grantAccessByEmail(string memory _doctorEmail) public {
         require(
-            isOwner || isPermittedDoctor,
-            "Not authorized or access expired"
+            users[msg.sender].designation == Designation.Patient,
+            "Only patients can grant access"
+        );
+        address doc = emailToAddress[_doctorEmail];
+        require(doc != address(0), "Doctor email not found");
+        require(
+            users[doc].designation == Designation.Doctor,
+            "Address is not a doctor"
+        );
+        require(!doctorAccess[msg.sender][doc], "Access already granted");
+
+        doctorAccess[msg.sender][doc] = true;
+        patientDoctors[msg.sender].push(doc);
+
+        bool alreadyListed = false;
+        address[] storage patients = doctorPatients[doc];
+        for (uint256 i = 0; i < patients.length; i++) {
+            if (patients[i] == msg.sender) {
+                alreadyListed = true;
+                break;
+            }
+        }
+        if (!alreadyListed) {
+            patients.push(msg.sender);
+        }
+
+        emit AccessGranted(msg.sender, doc);
+    }
+
+    function revokeAccess(address _doctor) public {
+        require(
+            users[msg.sender].designation == Designation.Patient,
+            "Only patients can revoke access"
+        );
+        require(doctorAccess[msg.sender][_doctor], "Access not active");
+        doctorAccess[msg.sender][_doctor] = false;
+        emit AccessRevoked(msg.sender, _doctor);
+    }
+
+    function addDiagnosis(
+        address _patient,
+        string memory _disease,
+        string memory _treatment,
+        uint256 _charges,
+        string memory _ipfsCid
+    ) public {
+        require(
+            users[msg.sender].designation == Designation.Doctor,
+            "Only doctors can diagnose"
+        );
+        require(
+            doctorAccess[_patient][msg.sender],
+            "Doctor does not have access to this patient"
+        );
+        require(bytes(_disease).length > 0, "Disease required");
+        require(bytes(_treatment).length > 0, "Treatment required");
+
+        uint256 recId = patientRecords[_patient].length;
+        patientRecords[_patient].push(
+            MedicalRecord({
+                id: recId,
+                doctor: msg.sender,
+                doctorEmail: users[msg.sender].email,
+                disease: _disease,
+                treatment: _treatment,
+                charges: _charges,
+                ipfsCid: _ipfsCid,
+                timestamp: block.timestamp
+            })
         );
 
-        if (isPermittedDoctor && !isOwner) {
-            accessLogs.push(
-                AccessLog({
+        if (_charges > 0) {
+            uint256 txId = transactions.length;
+            transactions.push(
+                BillingTx({
+                    id: txId,
+                    patient: _patient,
+                    patientEmail: users[_patient].email,
                     doctor: msg.sender,
-                    recordId: _recordId,
-                    timestamp: block.timestamp
+                    doctorEmail: users[msg.sender].email,
+                    amount: _charges,
+                    status: TxStatus.Pending
                 })
             );
-            emit RecordAccessed(_recordId, msg.sender);
+            userTxIds[_patient].push(txId);
+            userTxIds[msg.sender].push(txId);
+
+            PatientPolicy storage pPol = patientPolicies[_patient];
+            if (pPol.active && pPol.remainingCover >= _charges) {
+                uint256 claimId = claims.length;
+                claims.push(
+                    Claim({
+                        id: claimId,
+                        patient: _patient,
+                        patientEmail: users[_patient].email,
+                        doctor: msg.sender,
+                        doctorEmail: users[msg.sender].email,
+                        policyId: pPol.policyId,
+                        policyName: pPol.policyName,
+                        amount: _charges,
+                        txId: txId,
+                        status: ClaimStatus.Pending
+                    })
+                );
+                insurerClaimIds[pPol.insurer].push(claimId);
+            }
         }
 
-        return record;
+        emit DiagnosisAdded(_patient, msg.sender, _charges, _ipfsCid);
     }
 
-    function getMyRecords() public view returns (uint256[] memory) {
+    function createPolicy(
+        string memory _name,
+        uint256 _coverValue,
+        uint256 _yearlyPremium,
+        uint256 _periodYears
+    ) public {
+        require(
+            users[msg.sender].designation == Designation.InsuranceProvider,
+            "Only insurance providers can create policies"
+        );
+        require(bytes(_name).length > 0, "Policy name required");
+        require(_coverValue > 0, "Cover value must be > 0");
+
+        uint256 policyId = policies.length;
+        policies.push(
+            Policy({
+                id: policyId,
+                insurer: msg.sender,
+                insurerName: users[msg.sender].name,
+                insurerEmail: users[msg.sender].email,
+                name: _name,
+                coverValue: _coverValue,
+                yearlyPremium: _yearlyPremium,
+                periodYears: _periodYears
+            })
+        );
+
+        emit PolicyCreated(policyId, msg.sender, _name);
+    }
+
+    function buyPolicy(uint256 _policyId) public payable {
+        require(
+            users[msg.sender].designation == Designation.Patient,
+            "Only patients can buy policies"
+        );
+        require(_policyId < policies.length, "Policy does not exist");
+        Policy memory pol = policies[_policyId];
+        uint256 requiredWei = pol.yearlyPremium * WEI_PER_INR;
+        require(msg.value >= requiredWei, "Insufficient premium payment");
+
+        (bool sent, ) = payable(pol.insurer).call{value: msg.value}("");
+        require(sent, "Premium transfer failed");
+
+        patientPolicies[msg.sender] = PatientPolicy({
+            policyId: pol.id,
+            insurer: pol.insurer,
+            insurerName: pol.insurerName,
+            insurerEmail: pol.insurerEmail,
+            policyName: pol.name,
+            periodYears: pol.periodYears,
+            remainingCover: pol.coverValue,
+            yearlyPremium: pol.yearlyPremium,
+            active: true
+        });
+
+        if (!isInsurerCustomer[pol.insurer][msg.sender]) {
+            isInsurerCustomer[pol.insurer][msg.sender] = true;
+            insurerCustomers[pol.insurer].push(msg.sender);
+        }
+
+        emit PolicyPurchased(msg.sender, _policyId, pol.insurer);
+    }
+
+    function payBill(uint256 _txId) public payable {
+        require(_txId < transactions.length, "Transaction does not exist");
+        BillingTx storage btx = transactions[_txId];
+        require(btx.patient == msg.sender, "Only patient can pay this bill");
+        require(btx.status == TxStatus.Pending, "Already settled");
+
+        uint256 requiredWei = btx.amount * WEI_PER_INR;
+        require(msg.value >= requiredWei, "Insufficient ETH sent");
+
+        (bool sent, ) = payable(btx.doctor).call{value: msg.value}("");
+        require(sent, "Payment transfer failed");
+
+        btx.status = TxStatus.Settled;
+        emit BillPaid(_txId, msg.sender, btx.amount);
+    }
+
+    function approveClaim(uint256 _claimId) public payable {
+        require(_claimId < claims.length, "Claim does not exist");
+        Claim storage cl = claims[_claimId];
+        require(
+            patientPolicies[cl.patient].insurer == msg.sender,
+            "Only policy insurer can approve"
+        );
+        require(cl.status == ClaimStatus.Pending, "Claim already processed");
+
+        PatientPolicy storage pPol = patientPolicies[cl.patient];
+        require(pPol.remainingCover >= cl.amount, "Insufficient remaining cover");
+
+        pPol.remainingCover -= cl.amount;
+        cl.status = ClaimStatus.Approved;
+
+        BillingTx storage btx = transactions[cl.txId];
+        if (btx.status == TxStatus.Pending) {
+            btx.status = TxStatus.Settled;
+        }
+
+        if (msg.value > 0) {
+            (bool sent, ) = payable(cl.doctor).call{value: msg.value}("");
+            require(sent, "Claim payout failed");
+        }
+
+        emit ClaimUpdated(_claimId, ClaimStatus.Approved);
+    }
+
+    function rejectClaim(uint256 _claimId) public {
+        require(_claimId < claims.length, "Claim does not exist");
+        Claim storage cl = claims[_claimId];
+        require(
+            patientPolicies[cl.patient].insurer == msg.sender,
+            "Only policy insurer can reject"
+        );
+        require(cl.status == ClaimStatus.Pending, "Claim already processed");
+
+        cl.status = ClaimStatus.Rejected;
+        emit ClaimUpdated(_claimId, ClaimStatus.Rejected);
+    }
+
+    // View helpers
+    function getPatientDoctors(
+        address _patient
+    ) public view returns (User[] memory) {
+        address[] memory docs = patientDoctors[_patient];
         uint256 count = 0;
-        for (uint256 i = 0; i < records.length; i++) {
-            if (records[i].patient == msg.sender) {
-                count++;
+        for (uint256 i = 0; i < docs.length; i++) {
+            if (doctorAccess[_patient][docs[i]]) count++;
+        }
+        User[] memory result = new User[](count);
+        uint256 idx = 0;
+        for (uint256 i = 0; i < docs.length; i++) {
+            if (doctorAccess[_patient][docs[i]]) {
+                result[idx] = users[docs[i]];
+                idx++;
             }
         }
+        return result;
+    }
 
-        uint256[] memory myRecordIds = new uint256[](count);
-        uint256 index = 0;
-        for (uint256 i = 0; i < records.length; i++) {
-            if (records[i].patient == msg.sender) {
-                myRecordIds[index] = i;
-                index++;
+    function getDoctorPatients(
+        address _doctor
+    ) public view returns (User[] memory) {
+        address[] memory pats = doctorPatients[_doctor];
+        uint256 count = 0;
+        for (uint256 i = 0; i < pats.length; i++) {
+            if (doctorAccess[pats[i]][_doctor]) count++;
+        }
+        User[] memory result = new User[](count);
+        uint256 idx = 0;
+        for (uint256 i = 0; i < pats.length; i++) {
+            if (doctorAccess[pats[i]][_doctor]) {
+                result[idx] = users[pats[i]];
+                idx++;
             }
         }
-        return myRecordIds;
+        return result;
     }
 
-    function getRecordsCount() public view returns (uint256) {
-        return records.length;
+    function getPatientRecords(
+        address _patient
+    ) public view returns (MedicalRecord[] memory) {
+        return patientRecords[_patient];
     }
 
-    function getAccessLogsCount() public view returns (uint256) {
-        return accessLogs.length;
+    function getAllInsurers() public view returns (User[] memory) {
+        User[] memory result = new User[](insurerAddresses.length);
+        for (uint256 i = 0; i < insurerAddresses.length; i++) {
+            result[i] = users[insurerAddresses[i]];
+        }
+        return result;
+    }
+
+    function getPoliciesByInsurer(
+        address _insurer
+    ) public view returns (Policy[] memory) {
+        uint256 count = 0;
+        for (uint256 i = 0; i < policies.length; i++) {
+            if (policies[i].insurer == _insurer) count++;
+        }
+        Policy[] memory result = new Policy[](count);
+        uint256 idx = 0;
+        for (uint256 i = 0; i < policies.length; i++) {
+            if (policies[i].insurer == _insurer) {
+                result[idx] = policies[i];
+                idx++;
+            }
+        }
+        return result;
+    }
+
+    function getUserTransactions(
+        address _user
+    ) public view returns (BillingTx[] memory) {
+        uint256[] memory ids = userTxIds[_user];
+        BillingTx[] memory result = new BillingTx[](ids.length);
+        for (uint256 i = 0; i < ids.length; i++) {
+            result[i] = transactions[ids[i]];
+        }
+        return result;
+    }
+
+    function getInsurerCustomers(
+        address _insurer
+    ) public view returns (User[] memory) {
+        address[] memory custs = insurerCustomers[_insurer];
+        User[] memory result = new User[](custs.length);
+        for (uint256 i = 0; i < custs.length; i++) {
+            result[i] = users[custs[i]];
+        }
+        return result;
+    }
+
+    function getInsurerClaims(
+        address _insurer
+    ) public view returns (Claim[] memory) {
+        uint256[] memory ids = insurerClaimIds[_insurer];
+        Claim[] memory result = new Claim[](ids.length);
+        for (uint256 i = 0; i < ids.length; i++) {
+            result[i] = claims[ids[i]];
+        }
+        return result;
     }
 }

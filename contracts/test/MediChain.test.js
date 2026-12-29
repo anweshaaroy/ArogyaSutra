@@ -4,242 +4,127 @@ import hre from "hardhat";
 const { ethers } = hre;
 
 describe("MediChain", function () {
-  const SAMPLE_HASH = ethers.keccak256(ethers.toUtf8Bytes("sample-medical-pdf"));
-
   async function deployFixture() {
-    const [admin, patient, doctor, stranger] = await ethers.getSigners();
+    const [, patient, doctor, insurer] = await ethers.getSigners();
     const MediChain = await ethers.getContractFactory("MediChain");
     const medichain = await MediChain.deploy();
     await medichain.waitForDeployment();
-    return { medichain, admin, patient, doctor, stranger };
+    return { medichain, patient, doctor, insurer };
   }
 
-  it("sets deployer as admin and verifies/revokes doctors with profiles", async function () {
-    const { medichain, admin, doctor, stranger } = await deployFixture();
-    expect(await medichain.admin()).to.equal(admin.address);
-
-    await expect(
-      medichain
-        .connect(stranger)
-        .verifyDoctor(doctor.address, "Dr. Sen", "Cardiology"),
-    ).to.be.revertedWith("Only admin can call this function");
-
-    await expect(
-      medichain
-        .connect(admin)
-        .verifyDoctor(doctor.address, "Dr. A. Sen", "Cardiology"),
-    )
-      .to.emit(medichain, "DoctorVerified")
-      .withArgs(doctor.address, "Dr. A. Sen", "Cardiology");
-
-    expect(await medichain.verifiedDoctors(doctor.address)).to.equal(true);
-    const profile = await medichain.doctorProfiles(doctor.address);
-    expect(profile.name).to.equal("Dr. A. Sen");
-    expect(profile.specialty).to.equal("Cardiology");
-    expect(profile.isVerified).to.equal(true);
-
-    await expect(medichain.connect(admin).revokeDoctor(doctor.address))
-      .to.emit(medichain, "DoctorRevoked")
-      .withArgs(doctor.address);
-    expect(await medichain.verifiedDoctors(doctor.address)).to.equal(false);
-  });
-
-  it("registers public key and encrypted private key backup on-chain", async function () {
-    const { medichain, doctor } = await deployFixture();
-
-    await expect(
-      medichain.connect(doctor).registerEncryptionKeys("", "encPriv"),
-    ).to.be.revertedWith("Public key cannot be empty");
-
-    await expect(
-      medichain.connect(doctor).registerEncryptionKeys("pubKeyJson", ""),
-    ).to.be.revertedWith("Encrypted private key cannot be empty");
-
-    const samplePubKey = '{"kty":"RSA","n":"abc","e":"AQAB"}';
-    const sampleEncPriv = "aesGcmEncryptedPrivateKeyBase64==";
-    await expect(
-      medichain
-        .connect(doctor)
-        .registerEncryptionKeys(samplePubKey, sampleEncPriv),
-    )
-      .to.emit(medichain, "EncryptionKeysRegistered")
-      .withArgs(doctor.address);
-
-    expect(await medichain.encryptionPublicKeys(doctor.address)).to.equal(
-      samplePubKey,
-    );
-    expect(await medichain.encryptedPrivateKeys(doctor.address)).to.equal(
-      sampleEncPriv,
-    );
-  });
-
-  it("uploads records with SHA-256 hash and enforces access control", async function () {
-    const { medichain, admin, patient, doctor, stranger } =
-      await deployFixture();
-
-    await medichain
-      .connect(admin)
-      .verifyDoctor(doctor.address, "Dr. A. Sen", "Cardiology");
-
-    await expect(
-      medichain
-        .connect(patient)
-        .uploadRecord(
-          "QmTestCid123",
-          "blood_test.pdf",
-          "Lab Report",
-          ethers.ZeroHash,
-          "wrappedOwnerAesKey==",
-        ),
-    ).to.be.revertedWith("File hash cannot be empty");
-
-    await expect(
-      medichain
-        .connect(patient)
-        .uploadRecord(
-          "QmTestCid123",
-          "blood_test.pdf",
-          "Lab Report",
-          SAMPLE_HASH,
-          "wrappedOwnerAesKey==",
-        ),
-    )
-      .to.emit(medichain, "RecordUploaded")
-      .withArgs(0, patient.address, patient.address, "Lab Report");
-
-    expect(await medichain.getRecordsCount()).to.equal(1n);
-    const record = await medichain.records(0);
-    expect(record.fileName).to.equal("blood_test.pdf");
-    expect(record.fileHash).to.equal(SAMPLE_HASH);
-    expect(record.patient).to.equal(patient.address);
-    expect(record.isOwnerKeyRsa).to.equal(false);
-
-    await expect(
-      medichain
-        .connect(stranger)
-        .grantAccess(0, doctor.address, 0, "wrappedDoctorKey=="),
-    ).to.be.revertedWith("Only patient owner can grant access");
-
-    await expect(medichain.connect(stranger).getRecord(0)).to.be.revertedWith(
-      "Not authorized or access expired",
-    );
-  });
-
-  it("supports two-way doctor-to-patient prescription upload", async function () {
-    const { medichain, admin, patient, doctor, stranger } =
-      await deployFixture();
-
-    await medichain
-      .connect(admin)
-      .verifyDoctor(doctor.address, "Dr. A. Sen", "Cardiology");
-
-    // Fails if patient has not registered encrypted inbox
-    await expect(
-      medichain
-        .connect(doctor)
-        .uploadRecordForPatient(
-          patient.address,
-          "QmRxCid",
-          "rx.pdf",
-          "Prescription",
-          SAMPLE_HASH,
-          "patientRsaKey==",
-          "doctorRsaKey==",
-        ),
-    ).to.be.revertedWith("Patient has not enabled encrypted inbox");
-
-    // Patient registers RSA keys
-    await medichain
-      .connect(patient)
-      .registerEncryptionKeys("patientPubJwk", "patientEncPriv");
-
-    // Unverified stranger cannot issue records
-    await expect(
-      medichain
-        .connect(stranger)
-        .uploadRecordForPatient(
-          patient.address,
-          "QmRxCid",
-          "rx.pdf",
-          "Prescription",
-          SAMPLE_HASH,
-          "patientRsaKey==",
-          "doctorRsaKey==",
-        ),
-    ).to.be.revertedWith("Only verified doctors can issue records");
-
-    // Verified doctor issues prescription for patient
-    await expect(
-      medichain
-        .connect(doctor)
-        .uploadRecordForPatient(
-          patient.address,
-          "QmRxCid",
-          "rx.pdf",
-          "Prescription",
-          SAMPLE_HASH,
-          "patientRsaKey==",
-          "doctorRsaKey==",
-        ),
-    )
-      .to.emit(medichain, "RecordUploaded")
-      .withArgs(0, patient.address, doctor.address, "Prescription");
-
-    const myRecords = await medichain.connect(patient).getMyRecords();
-    expect(myRecords).to.deep.equal([0n]);
-
-    const record = await medichain.records(0);
-    expect(record.patient).to.equal(patient.address);
-    expect(record.uploadedBy).to.equal(doctor.address);
-    expect(record.isOwnerKeyRsa).to.equal(true);
-    expect(await medichain.hasAccess(0, doctor.address)).to.equal(true);
-
-    // Patient can revoke issuing doctor's access
-    await medichain.connect(patient).revokeAccess(0, doctor.address);
-    expect(await medichain.hasAccess(0, doctor.address)).to.equal(false);
-  });
-
-  it("supports grantAccess, revokeAccess, audit logs, and time-bound expiry", async function () {
-    const { medichain, admin, patient, doctor } = await deployFixture();
-
-    await medichain
-      .connect(admin)
-      .verifyDoctor(doctor.address, "Dr. A. Sen", "Cardiology");
+  it("registers Patient, Doctor, and InsuranceProvider", async function () {
+    const { medichain, patient, doctor, insurer } = await deployFixture();
 
     await medichain
       .connect(patient)
-      .uploadRecord(
-        "QmTestCid123",
-        "mri_scan.png",
-        "X-Ray / MRI",
-        SAMPLE_HASH,
-        "wrappedOwnerKey==",
+      .register(1, "Rohith Dondti", "rohith@gmail.com", 21);
+    await medichain
+      .connect(doctor)
+      .register(2, "Dr. Aishwarya Dhakar", "aishwarya@gmail.com", 0);
+    await medichain
+      .connect(insurer)
+      .register(3, "Policy Bazaar", "bazaar@gmail.com", 0);
+
+    const pUser = await medichain.users(patient.address);
+    expect(pUser.name).to.equal("Rohith Dondti");
+    expect(pUser.designation).to.equal(1n);
+
+    const insurers = await medichain.getAllInsurers();
+    expect(insurers.length).to.equal(1);
+    expect(insurers[0].name).to.equal("Policy Bazaar");
+  });
+
+  it("allows patient to share & revoke access by doctor email and doctor to diagnose", async function () {
+    const { medichain, patient, doctor } = await deployFixture();
+
+    await medichain
+      .connect(patient)
+      .register(1, "Rohith Dondti", "rohith@gmail.com", 21);
+    await medichain
+      .connect(doctor)
+      .register(2, "Dr. Aishwarya Dhakar", "aishwarya@gmail.com", 0);
+
+    await medichain.connect(patient).grantAccessByEmail("aishwarya@gmail.com");
+    expect(
+      await medichain.doctorAccess(patient.address, doctor.address),
+    ).to.equal(true);
+
+    await medichain
+      .connect(doctor)
+      .addDiagnosis(
+        patient.address,
+        "Migraine",
+        "Medicines, consultation",
+        10000,
+        "QmPrescriptionCid",
       );
 
+    const records = await medichain.getPatientRecords(patient.address);
+    expect(records.length).to.equal(1);
+    expect(records[0].disease).to.equal("Migraine");
+    expect(records[0].charges).to.equal(10000n);
+
+    const txs = await medichain.getUserTransactions(patient.address);
+    expect(txs.length).to.equal(1);
+    expect(txs[0].status).to.equal(0n); // Pending
+
+    await medichain.connect(patient).payBill(0, {
+      value: 10000n * 10n ** 12n,
+    });
+    const updatedTxs = await medichain.getUserTransactions(patient.address);
+    expect(updatedTxs[0].status).to.equal(1n); // Settled
+
+    await medichain.connect(patient).revokeAccess(doctor.address);
+    expect(
+      await medichain.doctorAccess(patient.address, doctor.address),
+    ).to.equal(false);
+  });
+
+  it("supports creating policy, buying policy, and approving insurance claim", async function () {
+    const { medichain, patient, doctor, insurer } = await deployFixture();
+
     await medichain
       .connect(patient)
-      .grantAccess(0, doctor.address, 3600, "rsaWrappedDoctorKey==");
-
-    expect(await medichain.hasAccess(0, doctor.address)).to.equal(true);
-
-    await expect(medichain.connect(doctor).getRecord(0))
-      .to.emit(medichain, "RecordAccessed")
-      .withArgs(0, doctor.address);
-    expect(await medichain.getAccessLogsCount()).to.equal(1n);
-
-    await expect(medichain.connect(patient).revokeAccess(0, doctor.address))
-      .to.emit(medichain, "AccessRevoked")
-      .withArgs(0, doctor.address);
-
-    expect(await medichain.hasAccess(0, doctor.address)).to.equal(false);
-    expect(await medichain.sharedEncryptedKeys(0, doctor.address)).to.equal("");
+      .register(1, "Prachi Nandi", "prachi@gmail.com", 21);
+    await medichain
+      .connect(doctor)
+      .register(2, "Dr. Aishwarya", "aishwarya@gmail.com", 0);
+    await medichain
+      .connect(insurer)
+      .register(3, "Policy Bazaar", "bazaar@gmail.com", 0);
 
     await medichain
-      .connect(patient)
-      .grantAccess(0, doctor.address, 3600, "rsaWrappedDoctorKey2==");
+      .connect(insurer)
+      .createPolicy("AMD Health Insurance", 150000, 15000, 1);
 
-    await ethers.provider.send("evm_increaseTime", [3601]);
-    await ethers.provider.send("evm_mine", []);
-    expect(await medichain.hasAccess(0, doctor.address)).to.equal(false);
+    await medichain.connect(patient).buyPolicy(0, {
+      value: 15000n * 10n ** 12n,
+    });
+
+    const pPol = await medichain.patientPolicies(patient.address);
+    expect(pPol.active).to.equal(true);
+    expect(pPol.remainingCover).to.equal(150000n);
+
+    await medichain.connect(patient).grantAccessByEmail("aishwarya@gmail.com");
+    await medichain
+      .connect(doctor)
+      .addDiagnosis(
+        patient.address,
+        "Dengue",
+        "Hospitalization",
+        25000,
+        "QmCid",
+      );
+
+    const claims = await medichain.getInsurerClaims(insurer.address);
+    expect(claims.length).to.equal(1);
+    expect(claims[0].amount).to.equal(25000n);
+
+    await medichain.connect(insurer).approveClaim(0);
+    const updatedClaims = await medichain.getInsurerClaims(insurer.address);
+    expect(updatedClaims[0].status).to.equal(1n); // Approved
+
+    const updatedPol = await medichain.patientPolicies(patient.address);
+    expect(updatedPol.remainingCover).to.equal(125000n);
   });
 });
