@@ -1,0 +1,152 @@
+import pkg from "hardhat";
+const { ethers } = pkg;
+
+const DEFAULT_CONTRACT_ADDRESS = "0x5FbDB2315678afecb367f032d93F642f64180aa3";
+
+const FIRST_NAMES = [
+  "Aarav", "Priya", "Rohan", "Ananya", "Vikram",
+  "Sneha", "Arjun", "Meera", "Kabir", "Tasnim",
+  "Siddharth", "Ishita", "Aditya", "Kavya", "Nikhil",
+  "Diya", "Rahul", "Neha", "Karan", "Pooja",
+  "Dev", "Riya", "Varun", "Shreya", "Pranav",
+  "Aditi", "Manish", "Tanvi", "Surya", "Nandini",
+  "Gaurav", "Simran", "Harsh", "Sana", "Vivek",
+  "Aisha", "Rajesh", "Swati", "Deepak", "Megha",
+];
+
+const LAST_NAMES = [
+  "Sharma", "Nair", "Chatterjee", "Sen", "Malhotra",
+  "Kulkarni", "Reddy", "Krishnan", "Verma", "Rahman",
+  "Patel", "Das", "Gupta", "Mehta", "Bose",
+  "Iyer", "Kapoor", "Joshi", "Banerjee", "Desai",
+];
+
+const INSURER_COMPANIES = [
+  "Star Health Insurance",
+  "HDFC Ergo Health",
+  "ICICI Lombard Care",
+  "Niva Bupa Health",
+  "Care Health Insurance",
+  "Bajaj Allianz Health",
+  "Tata AIG MediCare",
+  "Aditya Birla Health",
+  "Reliance Health Shield",
+  "SBI General Health",
+  "ManipalCigna ProHealth",
+  "Apollo Munich Optima",
+  "Kotak Mahindra Health",
+  "Cholamandalam MS Health",
+  "New India Assurance",
+];
+
+const POLICY_TIERS = [
+  { suffix: "Essential Care", cover: 300000, premium: 4500, years: 1 },
+  { suffix: "Family Shield", cover: 750000, premium: 11000, years: 3 },
+  { suffix: "Platinum Protect", cover: 1500000, premium: 22000, years: 5 },
+];
+
+async function safeRegister(medichain, signer, designation, name, email, age) {
+  const existing = await medichain.users(signer.address);
+  if (existing.exists) {
+    return false;
+  }
+  const tx = await medichain.connect(signer).register(designation, name, email, age);
+  await tx.wait();
+  return true;
+}
+
+async function main() {
+  const contractAddress =
+    process.env.CONTRACT_ADDRESS || DEFAULT_CONTRACT_ADDRESS;
+
+  const signers = await ethers.getSigners();
+  if (signers.length < 101) {
+    throw new Error(
+      `Only ${signers.length} accounts found. Restart 'npx hardhat node' so hardhat.config.js (count: 110) takes effect.`
+    );
+  }
+
+  const MediChain = await ethers.getContractFactory("MediChain");
+  const medichain = MediChain.attach(contractAddress);
+
+  console.log(`Seeding MediChain at ${contractAddress}...`);
+  console.log(`Note: Account #0 (${signers[0].address}) is left untouched for your manual testing.\n`);
+
+  let patientCount = 0;
+  let doctorCount = 0;
+  let insurerCount = 0;
+  let policyCount = 0;
+
+  // 1. Seed 40 Patients (Accounts #1 to #40)
+  for (let i = 1; i <= 40; i++) {
+    const first = FIRST_NAMES[(i - 1) % FIRST_NAMES.length];
+    const last = LAST_NAMES[(i * 3) % LAST_NAMES.length];
+    const name = `${first} ${last}`;
+    const email = `patient${i}.${first.toLowerCase()}@medichain.com`;
+    const age = 20 + (i % 45);
+    if (await safeRegister(medichain, signers[i], 1, name, email, age)) {
+      patientCount++;
+    }
+  }
+
+  // 2. Seed 45 Doctors (Accounts #41 to #85)
+  const sampleDoctors = [];
+  for (let i = 41; i <= 85; i++) {
+    const idx = i - 40;
+    const first = FIRST_NAMES[(idx + 7) % FIRST_NAMES.length];
+    const last = LAST_NAMES[(idx * 5) % LAST_NAMES.length];
+    const name = `Dr. ${first} ${last}`;
+    const email = `dr.${first.toLowerCase()}${idx}@medichain.com`;
+    const age = 29 + (idx % 30);
+    if (await safeRegister(medichain, signers[i], 2, name, email, age)) {
+      doctorCount++;
+    }
+    if (sampleDoctors.length < 10) {
+      sampleDoctors.push({ account: `#${i}`, name, email, address: signers[i].address });
+    }
+  }
+
+  // 3. Seed 15 Insurance Providers (Accounts #86 to #100) + 2 Policies each (30 total)
+  const sampleInsurers = [];
+  for (let i = 86; i <= 100; i++) {
+    const idx = i - 86;
+    const company = INSURER_COMPANIES[idx];
+    const slug = company.toLowerCase().replace(/[^a-z0-9]+/g, ".");
+    const email = `claims.${slug}@medichain.com`;
+    const age = 10 + (idx % 25);
+
+    const registered = await safeRegister(medichain, signers[i], 3, company, email, age);
+    if (registered) {
+      insurerCount++;
+      for (let t = 0; t < 2; t++) {
+        const tier = POLICY_TIERS[(idx + t) % POLICY_TIERS.length];
+        const policyName = `${company.split(" ")[0]} ${tier.suffix}`;
+        const tx = await medichain
+          .connect(signers[i])
+          .createPolicy(policyName, tier.cover, tier.premium, tier.years);
+        await tx.wait();
+        policyCount++;
+      }
+    }
+    if (sampleInsurers.length < 5) {
+      sampleInsurers.push({ account: `#${i}`, company, email, address: signers[i].address });
+    }
+  }
+
+  console.log("Seed complete!");
+  console.log(`- Patients registered: ${patientCount} (Accounts #1 - #40)`);
+  console.log(`- Doctors registered:  ${doctorCount} (Accounts #41 - #85)`);
+  console.log(`- Insurers registered: ${insurerCount} (Accounts #86 - #100)`);
+  console.log(`- Policies created:    ${policyCount}\n`);
+
+  console.log("Sample Doctor Emails (use in Patient Dashboard -> Share Medical Record):");
+  console.table(sampleDoctors);
+
+  console.log("Sample Insurance Providers:");
+  console.table(sampleInsurers);
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

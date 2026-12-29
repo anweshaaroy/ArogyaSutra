@@ -17,6 +17,11 @@ export default {
     },
   },
   networks: {
+    hardhat: {
+      accounts: {
+        count: 110,
+      },
+    },
     localhost: {
       url: "http://127.0.0.1:8545",
     },
