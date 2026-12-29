@@ -195,7 +195,18 @@ contract MediChain {
         require(!doctorAccess[msg.sender][doc], "Access already granted");
 
         doctorAccess[msg.sender][doc] = true;
-        patientDoctors[msg.sender].push(doc);
+
+        bool alreadyInPatientDocs = false;
+        address[] storage pDocs = patientDoctors[msg.sender];
+        for (uint256 i = 0; i < pDocs.length; i++) {
+            if (pDocs[i] == doc) {
+                alreadyInPatientDocs = true;
+                break;
+            }
+        }
+        if (!alreadyInPatientDocs) {
+            pDocs.push(doc);
+        }
 
         bool alreadyListed = false;
         address[] storage patients = doctorPatients[doc];
