@@ -57,6 +57,12 @@ export function Navbar() {
 
           {mounted && isDashboard && isConnected && address ? (
             <div className="flex items-center gap-3">
+              {!isWrongNetwork && (
+                <span className="hidden sm:inline-flex items-center gap-1.5 bg-white/15 border border-white/20 text-sky-100 px-2.5 py-1 rounded-md text-xs font-semibold">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                  {ACTIVE_CHAIN.name}
+                </span>
+              )}
               <span className="bg-white text-[#1b3b6f] px-3 py-1 rounded-md font-mono text-xs font-bold shadow-sm">
                 {address.slice(0, 6)}...{address.slice(-4)}
               </span>

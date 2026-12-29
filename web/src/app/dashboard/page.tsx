@@ -3,11 +3,16 @@
 import {
   AlertCircle,
   CheckCircle,
+  CreditCard,
+  FileText,
   Loader2,
   Lock,
   Printer,
   QrCode,
+  ShieldCheck,
   Square,
+  Stethoscope,
+  Users,
   Volume2,
   X,
 } from "lucide-react";
@@ -441,6 +446,30 @@ function QrCardModal({
   );
 }
 
+function StatCard({
+  label,
+  value,
+  icon,
+}: {
+  label: string;
+  value: string;
+  icon: React.ReactNode;
+}) {
+  return (
+    <div className="bg-[#d9effc] border border-sky-200 rounded-xl shadow-sm p-5 flex items-center justify-between">
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+          {label}
+        </p>
+        <p className="text-2xl font-bold text-[#1b3b6f] mt-1">{value}</p>
+      </div>
+      <div className="bg-white/80 text-[#1b3b6f] p-3 rounded-lg border border-sky-200">
+        {icon}
+      </div>
+    </div>
+  );
+}
+
 /* ========================= PATIENT DASHBOARD ========================= */
 
 function PatientView({
@@ -512,13 +541,33 @@ function PatientView({
     args: [user.wallet],
   });
 
+  const { data: insurerClaims, refetch: refetchPatientClaims } = useReadContract({
+    abi: MEDI_CHAIN_ABI,
+    address: CONTRACT_ADDRESS,
+    functionName: "getInsurerClaims",
+    args:
+      activePolicy && activePolicy[8]
+        ? [activePolicy[1] as `0x${string}`]
+        : undefined,
+    query: {
+      enabled: Boolean(activePolicy && activePolicy[8]),
+    },
+  });
+
   useEffect(() => {
     if (isConfirmed) {
       void refetchDocs();
       void refetchPolicy();
       void refetchTxs();
+      void refetchPatientClaims();
     }
-  }, [isConfirmed, refetchDocs, refetchPolicy, refetchTxs]);
+  }, [
+    isConfirmed,
+    refetchDocs,
+    refetchPolicy,
+    refetchTxs,
+    refetchPatientClaims,
+  ]);
 
   const selectedPolicyObj = insurerPolicies?.find(
     (p) => p.id.toString() === selectedPolicyId,
@@ -592,9 +641,42 @@ function PatientView({
     (writeError ? formatWeb3Error(writeError) : "") ||
     (receiptError ? formatWeb3Error(receiptError) : "");
 
+  const uniqueAuthorizedDocs = Array.from(
+    new Map(
+      (authorizedDocs || []).map((d) => [d.wallet.toLowerCase(), d]),
+    ).values(),
+  );
+  const claimByTxId = new Map(
+    (insurerClaims || [])
+      .filter((cl) => cl.patient.toLowerCase() === user.wallet.toLowerCase())
+      .map((cl) => [cl.txId.toString(), cl]),
+  );
+
   return (
     <div className="space-y-6">
       <TxBanner isConfirmed={isConfirmed} errorText={displayError} />
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <StatCard
+          label="Authorized Doctors"
+          value={uniqueAuthorizedDocs.length.toString()}
+          icon={<Stethoscope size={22} />}
+        />
+        <StatCard
+          label="Remaining Cover"
+          value={
+            activePolicy && activePolicy[8]
+              ? `₹${Number(activePolicy[6]).toLocaleString("en-IN")}`
+              : "No Active Policy"
+          }
+          icon={<ShieldCheck size={22} />}
+        />
+        <StatCard
+          label="Total Bills"
+          value={(txs?.length || 0).toString()}
+          icon={<CreditCard size={22} />}
+        />
+      </div>
 
       {/* Patient Profile */}
       <div className="bg-[#d9effc] border border-sky-200 rounded-xl shadow-sm p-6 space-y-2.5">
@@ -731,7 +813,11 @@ function PatientView({
                     </td>
                   </tr>
                 ) : (
-                  authorizedDocs.map((doc, idx) => (
+                  Array.from(
+                    new Map(
+                      authorizedDocs.map((d) => [d.wallet.toLowerCase(), d]),
+                    ).values(),
+                  ).map((doc, idx) => (
                     <tr key={doc.wallet}>
                       <td className="px-4 py-2.5">{idx + 1}</td>
                       <td className="px-4 py-2.5">{doc.name}</td>
@@ -865,60 +951,84 @@ function PatientView({
 
       {/* List of Transactions */}
       <div className="bg-[#d9effc] border border-sky-200 rounded-xl shadow-sm p-6 space-y-3">
-        <h3 className="text-lg font-bold text-slate-800">
+        <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+          <CreditCard size={18} className="text-[#1b3b6f]" />
           List of Transactions
         </h3>
         <div className="bg-white border border-slate-200 rounded-lg overflow-x-auto">
-          <table className="w-full text-xs text-left">
+          <table className="w-full text-sm text-left">
             <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
               <tr>
-                <th className="px-4 py-2">Sr. No.</th>
-                <th className="px-4 py-2">Doctor Email</th>
-                <th className="px-4 py-2">Amount</th>
-                <th className="px-4 py-2">Status</th>
-                <th className="px-4 py-2">Action</th>
+                <th className="px-4 py-2.5">Sr. No.</th>
+                <th className="px-4 py-2.5">Doctor Email</th>
+                <th className="px-4 py-2.5">Amount</th>
+                <th className="px-4 py-2.5">Insurance Claim</th>
+                <th className="px-4 py-2.5">Status</th>
+                <th className="px-4 py-2.5">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {!txs || txs.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-3 text-center text-slate-400">
+                  <td colSpan={6} className="px-4 py-4 text-center text-slate-400">
                     No transactions yet.
                   </td>
                 </tr>
               ) : (
-                txs.map((t, idx) => (
-                  <tr key={t.id.toString()}>
-                    <td className="px-4 py-2.5">{idx + 1}</td>
-                    <td className="px-4 py-2.5">{t.doctorEmail}</td>
-                    <td className="px-4 py-2.5">{t.amount.toString()}</td>
-                    <td className="px-4 py-2.5">
-                      {Number(t.status) === 1 ? (
-                        <span className="bg-emerald-500 text-white px-2.5 py-0.5 rounded-full text-[11px] font-semibold">
-                          Settled
-                        </span>
-                      ) : (
-                        <span className="bg-amber-400 text-slate-900 px-2.5 py-0.5 rounded-full text-[11px] font-semibold">
-                          Pending
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-4 py-2.5">
-                      {Number(t.status) === 0 ? (
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => handlePayBill(t.id, t.amount)}
-                          className="bg-[#1b3b6f] hover:bg-[#152e57] disabled:bg-slate-400 text-white px-3 py-1 rounded text-xs font-semibold"
-                        >
-                          Pay
-                        </button>
-                      ) : (
-                        <span className="text-slate-400">Paid</span>
-                      )}
-                    </td>
-                  </tr>
-                ))
+                txs.map((t, idx) => {
+                  const claim = claimByTxId.get(t.id.toString());
+                  return (
+                    <tr key={t.id.toString()} className="hover:bg-sky-50/60">
+                      <td className="px-4 py-2.5">{idx + 1}</td>
+                      <td className="px-4 py-2.5">{t.doctorEmail}</td>
+                      <td className="px-4 py-2.5 font-medium">
+                        ₹{Number(t.amount).toLocaleString("en-IN")}
+                      </td>
+                      <td className="px-4 py-2.5">
+                        {!claim ? (
+                          <span className="text-slate-400 text-xs">Self-Pay</span>
+                        ) : Number(claim.status) === 1 ? (
+                          <span className="bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full text-xs font-semibold">
+                            Approved
+                          </span>
+                        ) : Number(claim.status) === 2 ? (
+                          <span className="bg-red-100 text-red-700 px-2.5 py-0.5 rounded-full text-xs font-semibold">
+                            Rejected
+                          </span>
+                        ) : (
+                          <span className="bg-sky-100 text-[#1b3b6f] px-2.5 py-0.5 rounded-full text-xs font-semibold">
+                            Claim Pending
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-2.5">
+                        {Number(t.status) === 1 ? (
+                          <span className="bg-emerald-500 text-white px-2.5 py-0.5 rounded-full text-xs font-semibold">
+                            Settled
+                          </span>
+                        ) : (
+                          <span className="bg-amber-400 text-slate-900 px-2.5 py-0.5 rounded-full text-xs font-semibold">
+                            Pending
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-2.5">
+                        {Number(t.status) === 0 ? (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => handlePayBill(t.id, t.amount)}
+                            className="bg-[#1b3b6f] hover:bg-[#152e57] disabled:bg-slate-400 text-white px-3 py-1 rounded text-xs font-semibold"
+                          >
+                            Pay
+                          </button>
+                        ) : (
+                          <span className="text-slate-400">Paid</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
@@ -1035,23 +1145,48 @@ function DoctorView({ user }: { user: UserProfile }) {
     (writeError ? formatWeb3Error(writeError) : "") ||
     (receiptError ? formatWeb3Error(receiptError) : "");
 
+  const totalBilledInr = (txs || []).reduce(
+    (sum, t) => sum + Number(t.amount),
+    0,
+  );
+
   return (
     <div className="space-y-6">
       <TxBanner isConfirmed={isConfirmed} errorText={displayError} />
 
-      <div className="bg-[#d9effc] border border-sky-200 rounded-xl shadow-sm p-6 space-y-2">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <StatCard
+          label="My Patients"
+          value={(patients?.length || 0).toString()}
+          icon={<Users size={22} />}
+        />
+        <StatCard
+          label="Total Consultations"
+          value={(txs?.length || 0).toString()}
+          icon={<Stethoscope size={22} />}
+        />
+        <StatCard
+          label="Total Billed"
+          value={`₹${totalBilledInr.toLocaleString("en-IN")}`}
+          icon={<CreditCard size={22} />}
+        />
+      </div>
+
+      <div className="bg-[#d9effc] border border-sky-200 rounded-xl shadow-sm p-6 space-y-2.5">
         <h2 className="text-xl font-bold text-slate-800">
           Doctor&apos;s Profile
         </h2>
-        <div className="text-xs text-slate-700 space-y-1">
+        <div className="text-sm text-slate-700 space-y-1.5">
           <p>
             <span className="font-semibold">Name:</span> {user.name}
           </p>
           <p>
             <span className="font-semibold">Email:</span> {user.email}
           </p>
-          <p className="font-mono">
-            <span className="font-semibold font-sans">Address:</span>{" "}
+          <p className="font-mono text-xs text-slate-600">
+            <span className="font-semibold font-sans text-sm text-slate-700">
+              Address:
+            </span>{" "}
             {user.wallet}
           </p>
         </div>
@@ -1059,30 +1194,31 @@ function DoctorView({ user }: { user: UserProfile }) {
 
       {/* List of Patient's Medical Records */}
       <div className="bg-[#d9effc] border border-sky-200 rounded-xl shadow-sm p-6 space-y-3">
-        <h3 className="text-lg font-bold text-slate-800">
+        <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+          <FileText size={18} className="text-[#1b3b6f]" />
           List of Patient&apos;s Medical Records
         </h3>
         <div className="bg-white border border-slate-200 rounded-lg overflow-x-auto">
-          <table className="w-full text-xs text-left">
+          <table className="w-full text-sm text-left">
             <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
               <tr>
-                <th className="px-4 py-2">Sr. No.</th>
-                <th className="px-4 py-2">Patient Name</th>
-                <th className="px-4 py-2">Patient Email</th>
-                <th className="px-4 py-2">Action</th>
-                <th className="px-4 py-2">Records</th>
+                <th className="px-4 py-2.5">Sr. No.</th>
+                <th className="px-4 py-2.5">Patient Name</th>
+                <th className="px-4 py-2.5">Patient Email</th>
+                <th className="px-4 py-2.5">Action</th>
+                <th className="px-4 py-2.5">Records</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {!patients || patients.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-3 text-center text-slate-400">
+                  <td colSpan={5} className="px-4 py-4 text-center text-slate-400">
                     No patients have shared access with you yet.
                   </td>
                 </tr>
               ) : (
                 patients.map((pat, idx) => (
-                  <tr key={pat.wallet}>
+                  <tr key={pat.wallet} className="hover:bg-sky-50/60">
                     <td className="px-4 py-2.5">{idx + 1}</td>
                     <td className="px-4 py-2.5">{pat.name}</td>
                     <td className="px-4 py-2.5">{pat.email}</td>
@@ -1392,23 +1528,47 @@ function InsurerView({ user }: { user: UserProfile }) {
     (writeError ? formatWeb3Error(writeError) : "") ||
     (receiptError ? formatWeb3Error(receiptError) : "");
 
+  const pendingClaimsCount = (claims || []).filter(
+    (cl) => Number(cl.status) === 0,
+  ).length;
+
   return (
     <div className="space-y-6">
       <TxBanner isConfirmed={isConfirmed} errorText={displayError} />
 
-      <div className="bg-[#d9effc] border border-sky-200 rounded-xl shadow-sm p-6 space-y-2">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <StatCard
+          label="Active Policies"
+          value={(policies?.length || 0).toString()}
+          icon={<ShieldCheck size={22} />}
+        />
+        <StatCard
+          label="Insured Customers"
+          value={(customers?.length || 0).toString()}
+          icon={<Users size={22} />}
+        />
+        <StatCard
+          label="Pending Claims"
+          value={pendingClaimsCount.toString()}
+          icon={<FileText size={22} />}
+        />
+      </div>
+
+      <div className="bg-[#d9effc] border border-sky-200 rounded-xl shadow-sm p-6 space-y-2.5">
         <h2 className="text-xl font-bold text-slate-800">
           Insurer&apos;s Profile
         </h2>
-        <div className="text-xs text-slate-700 space-y-1">
+        <div className="text-sm text-slate-700 space-y-1.5">
           <p>
             <span className="font-semibold">Name:</span> {user.name}
           </p>
           <p>
             <span className="font-semibold">Email:</span> {user.email}
           </p>
-          <p className="font-mono">
-            <span className="font-semibold font-sans">Address:</span>{" "}
+          <p className="font-mono text-xs text-slate-600">
+            <span className="font-semibold font-sans text-sm text-slate-700">
+              Address:
+            </span>{" "}
             {user.wallet}
           </p>
         </div>

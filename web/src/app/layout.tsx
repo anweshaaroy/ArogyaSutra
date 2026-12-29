@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { Navbar } from "@/components/Navbar";
 import { Web3Provider } from "@/components/Web3Provider";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const jakartaSans = Plus_Jakarta_Sans({
+  variable: "--font-jakarta",
   subsets: ["latin"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const jetbrainsMono = JetBrains_Mono({
+  variable: "--font-mono",
   subsets: ["latin"],
 });
 
@@ -28,13 +28,17 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased min-h-screen bg-white text-slate-800 flex flex-col`}
+        className={`${jakartaSans.variable} ${jetbrainsMono.variable} font-sans antialiased min-h-screen bg-white text-slate-800 flex flex-col`}
       >
         <Web3Provider>
           <Navbar />
           <main className="flex-grow max-w-6xl mx-auto px-4 sm:px-6 py-8 w-full">
             {children}
           </main>
+          <footer className="border-t border-slate-200 bg-slate-50 py-4 text-center text-xs text-slate-500">
+            MediChain &bull; Decentralized Healthcare &amp; Insurance &bull;
+            Built on Ethereum &amp; IPFS
+          </footer>
         </Web3Provider>
       </body>
     </html>
