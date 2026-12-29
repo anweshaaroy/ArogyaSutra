@@ -1,6 +1,16 @@
 "use client";
 
-import { AlertCircle, CheckCircle, Loader2, X } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle,
+  Loader2,
+  Lock,
+  Printer,
+  QrCode,
+  Square,
+  Volume2,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
@@ -15,6 +25,7 @@ import {
   WEI_PER_INR,
   formatWeb3Error,
 } from "@/lib/contract";
+import { encryptMedicalFile, openDecryptedMedicalFile } from "@/lib/crypto";
 import { uploadToIPFS } from "@/lib/ipfs";
 import { useIsMounted } from "@/lib/useIsMounted";
 
@@ -157,12 +168,73 @@ function RecordsModal({
     functionName: "getPatientRecords",
     args: [patient.wallet],
   });
+  const [speakingId, setSpeakingId] = useState<string | null>(null);
+  const [decryptingId, setDecryptingId] = useState<string | null>(null);
+  const [fileError, setFileError] = useState("");
+
+  useEffect(() => {
+    return () => {
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
+
+  const handleListen = (rec: {
+    id: bigint;
+    doctorEmail: string;
+    disease: string;
+    treatment: string;
+    timestamp: bigint;
+  }) => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      return;
+    }
+    const recKey = rec.id.toString();
+    window.speechSynthesis.cancel();
+    if (speakingId === recKey) {
+      setSpeakingId(null);
+      return;
+    }
+    const dateText = new Date(Number(rec.timestamp) * 1000).toLocaleDateString();
+    const utterance = new SpeechSynthesisUtterance(
+      `Medical record from ${dateText}. Doctor: ${rec.doctorEmail}. Diagnosis: ${rec.disease}. Treatment: ${rec.treatment}.`,
+    );
+    utterance.rate = 0.92;
+    utterance.onend = () => setSpeakingId(null);
+    utterance.onerror = () => setSpeakingId(null);
+    setSpeakingId(recKey);
+    window.speechSynthesis.speak(utterance);
+  };
+
+  const handleOpenPrescription = async (recId: string, ipfsCid: string) => {
+    setFileError("");
+    setDecryptingId(recId);
+    try {
+      await openDecryptedMedicalFile(
+        `${IPFS_GATEWAY}${ipfsCid}`,
+        patient.wallet,
+      );
+    } catch (err: unknown) {
+      setFileError(
+        err instanceof Error ? err.message : "Failed to decrypt report.",
+      );
+    } finally {
+      setDecryptingId(null);
+    }
+  };
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-      <div className="bg-white rounded-xl shadow-2xl w-full max-w-3xl p-6 space-y-4">
+      <div className="bg-white rounded-xl shadow-2xl w-full max-w-4xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-          <h3 className="text-lg font-bold text-slate-800">Medical Record:</h3>
+          <div className="flex items-center gap-2">
+            <h3 className="text-xl font-bold text-slate-800">Medical Records</h3>
+            <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-full text-xs font-semibold">
+              <Lock size={12} />
+              AES-256 Encrypted
+            </span>
+          </div>
           <button
             type="button"
             onClick={onClose}
@@ -172,7 +244,7 @@ function RecordsModal({
           </button>
         </div>
 
-        <div className="text-xs text-slate-600 space-y-1">
+        <div className="text-sm text-slate-700 space-y-1">
           <p>
             <span className="font-semibold">Patient Name:</span> {patient.name}
           </p>
@@ -183,73 +255,183 @@ function RecordsModal({
             <span className="font-semibold">Patient Age:</span>{" "}
             {patient.age.toString()}
           </p>
-          <p className="font-mono">
-            <span className="font-semibold font-sans">Address:</span>{" "}
+          <p className="font-mono text-xs text-slate-500">
+            <span className="font-semibold font-sans text-slate-700 text-sm">
+              Wallet ID:
+            </span>{" "}
             {patient.wallet}
           </p>
         </div>
 
+        {fileError && (
+          <div className="bg-red-50 border border-red-300 text-red-700 px-3 py-2 rounded text-sm">
+            {fileError}
+          </div>
+        )}
+
         <div className="overflow-x-auto border border-slate-200 rounded-lg">
-          <table className="w-full text-xs text-left">
+          <table className="w-full text-sm text-left">
             <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
               <tr>
-                <th className="px-3 py-2">Sr. No.</th>
-                <th className="px-3 py-2">Doctor Email</th>
-                <th className="px-3 py-2">Date</th>
-                <th className="px-3 py-2">Disease</th>
-                <th className="px-3 py-2">Treatment</th>
-                <th className="px-3 py-2">Prescription</th>
+                <th className="px-3 py-2.5">Sr. No.</th>
+                <th className="px-3 py-2.5">Doctor Email</th>
+                <th className="px-3 py-2.5">Date</th>
+                <th className="px-3 py-2.5">Disease</th>
+                <th className="px-3 py-2.5">Treatment</th>
+                <th className="px-3 py-2.5">Voice</th>
+                <th className="px-3 py-2.5">Prescription</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {isLoading ? (
                 <tr>
-                  <td colSpan={6} className="px-3 py-4 text-center text-slate-400">
+                  <td colSpan={7} className="px-3 py-4 text-center text-slate-400">
                     Loading records...
                   </td>
                 </tr>
               ) : !records || records.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-3 py-4 text-center text-slate-400">
+                  <td colSpan={7} className="px-3 py-4 text-center text-slate-400">
                     No medical records yet.
                   </td>
                 </tr>
               ) : (
-                records.map((rec, idx) => (
-                  <tr key={rec.id.toString()}>
-                    <td className="px-3 py-2.5">{idx + 1}</td>
-                    <td className="px-3 py-2.5">{rec.doctorEmail}</td>
-                    <td className="px-3 py-2.5">
-                      {new Date(Number(rec.timestamp) * 1000).toLocaleString()}
-                    </td>
-                    <td className="px-3 py-2.5">{rec.disease}</td>
-                    <td className="px-3 py-2.5">{rec.treatment}</td>
-                    <td className="px-3 py-2.5">
-                      {rec.ipfsCid ? (
-                        <a
-                          href={`${IPFS_GATEWAY}${rec.ipfsCid}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-block bg-[#1b3b6f] hover:bg-[#152e57] text-white px-3 py-1 rounded text-xs font-semibold"
+                records.map((rec, idx) => {
+                  const recKey = rec.id.toString();
+                  const isSpeaking = speakingId === recKey;
+                  const isDecrypting = decryptingId === recKey;
+                  return (
+                    <tr key={recKey}>
+                      <td className="px-3 py-2.5">{idx + 1}</td>
+                      <td className="px-3 py-2.5">{rec.doctorEmail}</td>
+                      <td className="px-3 py-2.5">
+                        {new Date(Number(rec.timestamp) * 1000).toLocaleString()}
+                      </td>
+                      <td className="px-3 py-2.5 font-medium">{rec.disease}</td>
+                      <td className="px-3 py-2.5">{rec.treatment}</td>
+                      <td className="px-3 py-2.5">
+                        <button
+                          type="button"
+                          onClick={() => handleListen(rec)}
+                          className="inline-flex items-center gap-1 bg-sky-100 hover:bg-sky-200 text-[#1b3b6f] px-2.5 py-1 rounded text-xs font-semibold"
                         >
-                          View
-                        </a>
-                      ) : (
-                        <span className="text-slate-400">None</span>
-                      )}
-                    </td>
-                  </tr>
-                ))
+                          {isSpeaking ? <Square size={12} /> : <Volume2 size={14} />}
+                          {isSpeaking ? "Stop" : "Listen"}
+                        </button>
+                      </td>
+                      <td className="px-3 py-2.5">
+                        {rec.ipfsCid ? (
+                          <button
+                            type="button"
+                            disabled={isDecrypting}
+                            onClick={() =>
+                              handleOpenPrescription(recKey, rec.ipfsCid)
+                            }
+                            className="inline-flex items-center gap-1 bg-[#1b3b6f] hover:bg-[#152e57] disabled:bg-slate-400 text-white px-3 py-1 rounded text-xs font-semibold"
+                          >
+                            {isDecrypting ? "Decrypting..." : "View"}
+                          </button>
+                        ) : (
+                          <span className="text-slate-400">None</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
         </div>
 
-        <div className="flex justify-end">
+        <div className="flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex items-center gap-1.5 bg-[#1b3b6f] hover:bg-[#152e57] text-white px-4 py-2 rounded-md text-xs font-semibold"
+          >
+            <Printer size={14} />
+            Print Records
+          </button>
           <button
             type="button"
             onClick={onClose}
-            className="bg-slate-600 hover:bg-slate-700 text-white px-4 py-1.5 rounded-md text-xs font-semibold"
+            className="bg-slate-600 hover:bg-slate-700 text-white px-4 py-2 rounded-md text-xs font-semibold"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function QrCardModal({
+  user,
+  onClose,
+}: {
+  user: UserProfile;
+  onClose: () => void;
+}) {
+  const qrPayload = JSON.stringify({
+    name: user.name,
+    email: user.email,
+    wallet: user.wallet,
+  });
+  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(qrPayload)}`;
+
+  return (
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+      <div className="bg-white rounded-xl shadow-2xl w-full max-w-md p-6 space-y-4">
+        <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+          <h3 className="text-lg font-bold text-slate-800">
+            My MediChain Health QR Card
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-slate-400 hover:text-slate-700"
+          >
+            <X size={20} />
+          </button>
+        </div>
+
+        <div className="bg-[#d9effc] border border-sky-200 rounded-xl p-5 text-center space-y-3">
+          <div className="bg-white inline-block p-3 rounded-lg shadow-sm">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={qrUrl}
+              alt="Patient Health QR Code"
+              width={180}
+              height={180}
+              className="mx-auto"
+            />
+          </div>
+          <div className="text-sm text-slate-800 space-y-1">
+            <p className="font-bold text-base">{user.name}</p>
+            <p>{user.email}</p>
+            <p>Age: {user.age.toString()}</p>
+            <p className="font-mono text-xs text-slate-500 break-all">
+              {user.wallet}
+            </p>
+          </div>
+          <p className="text-xs text-slate-600">
+            Show this QR card at any hospital for quick identification.
+          </p>
+        </div>
+
+        <div className="flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex items-center gap-1.5 bg-[#1b3b6f] hover:bg-[#152e57] text-white px-4 py-2 rounded-md text-xs font-semibold"
+          >
+            <Printer size={14} />
+            Print Card
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="bg-slate-600 hover:bg-slate-700 text-white px-4 py-2 rounded-md text-xs font-semibold"
           >
             Close
           </button>
@@ -268,9 +450,11 @@ function PatientView({
   onRefreshUser: () => void;
 }) {
   const [doctorEmail, setDoctorEmail] = useState("");
+  const [doctorSearch, setDoctorSearch] = useState("");
   const [selectedInsurer, setSelectedInsurer] = useState("");
   const [selectedPolicyId, setSelectedPolicyId] = useState("");
   const [showRecords, setShowRecords] = useState(false);
+  const [showQrCard, setShowQrCard] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
   const {
@@ -290,6 +474,12 @@ function PatientView({
     address: CONTRACT_ADDRESS,
     functionName: "getPatientDoctors",
     args: [user.wallet],
+  });
+
+  const { data: allDoctors } = useReadContract({
+    abi: MEDI_CHAIN_ABI,
+    address: CONTRACT_ADDRESS,
+    functionName: "getAllDoctors",
   });
 
   const { data: insurers } = useReadContract({
@@ -407,11 +597,11 @@ function PatientView({
       <TxBanner isConfirmed={isConfirmed} errorText={displayError} />
 
       {/* Patient Profile */}
-      <div className="bg-[#d9effc] border border-sky-200 rounded-xl shadow-sm p-6 space-y-2">
+      <div className="bg-[#d9effc] border border-sky-200 rounded-xl shadow-sm p-6 space-y-2.5">
         <h2 className="text-xl font-bold text-slate-800">
           Patient&apos;s Profile
         </h2>
-        <div className="text-xs text-slate-700 space-y-1">
+        <div className="text-sm text-slate-700 space-y-1.5">
           <p>
             <span className="font-semibold">Name:</span> {user.name}
           </p>
@@ -421,18 +611,28 @@ function PatientView({
           <p>
             <span className="font-semibold">Age:</span> {user.age.toString()}
           </p>
-          <p className="font-mono">
-            <span className="font-semibold font-sans">Address:</span>{" "}
+          <p className="font-mono text-xs text-slate-600">
+            <span className="font-semibold font-sans text-sm text-slate-700">
+              Wallet ID:
+            </span>{" "}
             {user.wallet}
           </p>
-          <div className="pt-1 flex items-center gap-3">
+          <div className="pt-2 flex flex-wrap items-center gap-3">
             <span className="font-semibold">Your records are stored here:</span>
             <button
               type="button"
               onClick={() => setShowRecords(true)}
-              className="bg-[#1b3b6f] hover:bg-[#152e57] text-white px-3 py-1 rounded text-xs font-semibold"
+              className="bg-[#1b3b6f] hover:bg-[#152e57] text-white px-4 py-1.5 rounded-md text-sm font-semibold"
             >
               View Records
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowQrCard(true)}
+              className="inline-flex items-center gap-1.5 bg-white hover:bg-sky-50 border border-[#1b3b6f] text-[#1b3b6f] px-4 py-1.5 rounded-md text-sm font-semibold"
+            >
+              <QrCode size={15} />
+              My Health QR Card
             </button>
           </div>
         </div>
@@ -445,8 +645,51 @@ function PatientView({
         </h3>
         <form onSubmit={handleShare} className="space-y-3">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Email
+            <label className="block text-sm font-semibold text-slate-700 mb-1">
+              Search Doctor
+            </label>
+            <input
+              type="text"
+              placeholder="Search by doctor name or email (e.g. Kabir)..."
+              value={doctorSearch}
+              onChange={(e) => setDoctorSearch(e.target.value)}
+              className="w-full bg-white border border-slate-300 rounded-md px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#1b3b6f]"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-semibold text-slate-700 mb-1">
+              Select Doctor
+            </label>
+            <select
+              value={doctorEmail}
+              onChange={(e) => setDoctorEmail(e.target.value)}
+              className="w-full bg-white border border-slate-300 rounded-md px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#1b3b6f]"
+            >
+              <option value="">Choose a Doctor</option>
+              {(allDoctors || [])
+                .filter((doc) => {
+                  const alreadyAuthorized = (authorizedDocs || []).some(
+                    (auth) =>
+                      auth.wallet.toLowerCase() === doc.wallet.toLowerCase(),
+                  );
+                  if (alreadyAuthorized) return false;
+                  const q = doctorSearch.trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    doc.name.toLowerCase().includes(q) ||
+                    doc.email.toLowerCase().includes(q)
+                  );
+                })
+                .map((doc) => (
+                  <option key={doc.wallet} value={doc.email}>
+                    {doc.name} ({doc.email})
+                  </option>
+                ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-sm font-semibold text-slate-700 mb-1">
+              Or Enter Doctor&apos;s Email
             </label>
             <input
               type="email"
@@ -518,7 +761,7 @@ function PatientView({
           <h3 className="text-lg font-bold text-slate-800">
             Insurance Policy Details
           </h3>
-          <div className="text-xs text-slate-700 space-y-1">
+          <div className="text-sm text-slate-700 space-y-1">
             <p>
               <span className="font-semibold">Insurance Provider Name:</span>{" "}
               {activePolicy[2]}
@@ -536,12 +779,12 @@ function PatientView({
               {activePolicy[5].toString()} Year
             </p>
             <p>
-              <span className="font-semibold">Remaining Cover Value:</span> INR{" "}
-              {activePolicy[6].toString()}
+              <span className="font-semibold">Remaining Cover Value:</span> ₹
+              {Number(activePolicy[6]).toLocaleString("en-IN")}
             </p>
             <p>
-              <span className="font-semibold">Premium:</span> INR{" "}
-              {activePolicy[7].toString()}/year
+              <span className="font-semibold">Premium:</span> ₹
+              {Number(activePolicy[7]).toLocaleString("en-IN")}/year
             </p>
           </div>
         </div>
@@ -591,12 +834,19 @@ function PatientView({
             </div>
 
             {selectedPolicyObj && (
-              <div className="text-xs text-slate-700 space-y-1 pt-1">
+              <div className="text-sm text-slate-700 space-y-1 pt-1">
                 <p>Policy Name: {selectedPolicyObj.name}</p>
                 <p>Duration: {selectedPolicyObj.periodYears.toString()} Year</p>
-                <p>Cover Value: INR {selectedPolicyObj.coverValue.toString()}</p>
                 <p>
-                  Premium: INR {selectedPolicyObj.yearlyPremium.toString()}/year
+                  Cover Value: ₹
+                  {Number(selectedPolicyObj.coverValue).toLocaleString("en-IN")}
+                </p>
+                <p>
+                  Premium: ₹
+                  {Number(selectedPolicyObj.yearlyPremium).toLocaleString(
+                    "en-IN",
+                  )}
+                  /year
                 </p>
               </div>
             )}
@@ -678,6 +928,9 @@ function PatientView({
       {showRecords && (
         <RecordsModal patient={user} onClose={() => setShowRecords(false)} />
       )}
+      {showQrCard && (
+        <QrCardModal user={user} onClose={() => setShowQrCard(false)} />
+      )}
     </div>
   );
 }
@@ -746,7 +999,11 @@ function DoctorView({ user }: { user: UserProfile }) {
     try {
       let cid = "";
       if (rxFile) {
-        cid = await uploadToIPFS(rxFile);
+        const encryptedFile = await encryptMedicalFile(
+          rxFile,
+          diagnosingPatient.wallet,
+        );
+        cid = await uploadToIPFS(encryptedFile);
       }
       await writeContractAsync({
         abi: MEDI_CHAIN_ABI,
