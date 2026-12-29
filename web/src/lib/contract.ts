@@ -84,6 +84,27 @@ export const MEDI_CHAIN_ABI = [
     type: "function",
   },
   {
+    inputs: [],
+    name: "getAllDoctors",
+    outputs: [
+      {
+        components: [
+          { internalType: "address", name: "wallet", type: "address" },
+          { internalType: "uint8", name: "designation", type: "uint8" },
+          { internalType: "string", name: "name", type: "string" },
+          { internalType: "string", name: "email", type: "string" },
+          { internalType: "uint256", name: "age", type: "uint256" },
+          { internalType: "bool", name: "exists", type: "bool" },
+        ],
+        internalType: "struct MediChain.User[]",
+        name: "",
+        type: "tuple[]",
+      },
+    ],
+    stateMutability: "view",
+    type: "function",
+  },
+  {
     inputs: [{ internalType: "address", name: "_doctor", type: "address" }],
     name: "getDoctorPatients",
     outputs: [
@@ -313,16 +334,16 @@ export const MEDI_CHAIN_ABI = [
 ] as const;
 
 import { createConfig, http } from "wagmi";
-import { localhost, sepolia } from "wagmi/chains";
+import { hardhat, sepolia } from "wagmi/chains";
 
 const targetChainId = Number(process.env.NEXT_PUBLIC_CHAIN_ID || "31337");
-export const ACTIVE_CHAIN = targetChainId === sepolia.id ? sepolia : localhost;
+export const ACTIVE_CHAIN = targetChainId === sepolia.id ? sepolia : hardhat;
 
 export const config = createConfig({
-  chains: [sepolia, localhost],
+  chains: [sepolia, hardhat],
   transports: {
     [sepolia.id]: http(process.env.NEXT_PUBLIC_SEPOLIA_RPC_URL || undefined),
-    [localhost.id]: http(),
+    [hardhat.id]: http("http://127.0.0.1:8545"),
   },
 });
 
@@ -345,11 +366,21 @@ export function formatWeb3Error(
     ) {
       return "Request cancelled in MetaMask.";
     }
-    const reasonMatch = raw.match(
-      /reverted with reason string ['"]([^'"]+)['"]/i,
-    );
-    if (reasonMatch?.[1]) return reasonMatch[1];
-    return raw.split("\n")[0].slice(0, 180);
+    if (raw.toLowerCase().includes("nonce too high")) {
+      return "MetaMask nonce is out of sync with Hardhat. Open MetaMask → Settings → Developer tools → Delete activity and nonce data, then try again.";
+    }
+    const reasonMatch =
+      raw.match(/reverted with reason string ['"]([^'"]+)['"]/i) ||
+      raw.match(/reverted with the following reason:\s*\n([^\n]+)/i);
+    if (reasonMatch?.[1]) return reasonMatch[1].trim();
+    const lines = raw
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (lines[0]?.endsWith(":") && lines[1]) {
+      return `${lines[0]} ${lines[1]}`.slice(0, 180);
+    }
+    return (lines[0] || fallback).slice(0, 180);
   }
   return err instanceof Error ? err.message.slice(0, 180) : fallback;
 }

@@ -6,11 +6,14 @@ import { useEffect, useState } from "react";
 import {
   useAccount,
   useConnect,
+  usePublicClient,
+  useSwitchChain,
   useWaitForTransactionReceipt,
   useWriteContract,
 } from "wagmi";
 import { metaMask } from "wagmi/connectors";
 import {
+  ACTIVE_CHAIN,
   CONTRACT_ADDRESS,
   MEDI_CHAIN_ABI,
   formatWeb3Error,
@@ -20,8 +23,10 @@ import { useIsMounted } from "@/lib/useIsMounted";
 export default function RegisterPage() {
   const mounted = useIsMounted();
   const router = useRouter();
-  const { address, isConnected } = useAccount();
+  const { address, isConnected, chainId } = useAccount();
   const { connect, isPending: isConnecting } = useConnect();
+  const { switchChainAsync } = useSwitchChain();
+  const publicClient = usePublicClient();
 
   const [designation, setDesignation] = useState<"1" | "2" | "3">("1");
   const [name, setName] = useState("");
@@ -56,6 +61,13 @@ export default function RegisterPage() {
     }
     setErrorMsg("");
     try {
+      if (chainId !== ACTIVE_CHAIN.id) {
+        await switchChainAsync({ chainId: ACTIVE_CHAIN.id });
+      }
+      const nonce =
+        ACTIVE_CHAIN.id === 31337 && publicClient
+          ? await publicClient.getTransactionCount({ address })
+          : undefined;
       await writeContractAsync({
         abi: MEDI_CHAIN_ABI,
         address: CONTRACT_ADDRESS,
@@ -66,6 +78,7 @@ export default function RegisterPage() {
           email.trim(),
           designation === "1" ? BigInt(age || "0") : 0n,
         ],
+        ...(nonce !== undefined ? { nonce } : {}),
       });
     } catch (err: unknown) {
       setErrorMsg(formatWeb3Error(err, "Registration failed."));
@@ -180,7 +193,7 @@ export default function RegisterPage() {
 
           <button
             type="submit"
-            disabled={!isConnected || isSigning || isConfirming}
+            disabled={!mounted || !isConnected || isSigning || isConfirming}
             className="inline-flex items-center gap-2 bg-[#1b3b6f] hover:bg-[#152e57] disabled:bg-slate-400 text-white font-semibold px-6 py-2.5 rounded-md text-sm transition shadow-sm"
           >
             {(isSigning || isConfirming) && (

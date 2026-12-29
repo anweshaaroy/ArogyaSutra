@@ -21,7 +21,7 @@ export default function LoginPage() {
     functionName: "users",
     args: address ? [address] : undefined,
     query: {
-      enabled: Boolean(address),
+      enabled: mounted && Boolean(address),
     },
   });
 
@@ -72,10 +72,10 @@ export default function LoginPage() {
 
           <button
             type="submit"
-            disabled={!isConnected || isFetching}
+            disabled={!mounted || !isConnected || isFetching}
             className="bg-[#1b3b6f] hover:bg-[#152e57] disabled:bg-slate-400 text-white font-semibold px-6 py-2.5 rounded-md text-sm transition shadow-sm"
           >
-            {isFetching ? "Checking..." : "Submit"}
+            {mounted && isFetching ? "Checking..." : "Submit"}
           </button>
         </form>
       </div>
