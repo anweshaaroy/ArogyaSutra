@@ -1,0 +1,1407 @@
+"use client";
+
+import { AlertCircle, CheckCircle, Loader2, X } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import {
+  useAccount,
+  useReadContract,
+  useWaitForTransactionReceipt,
+  useWriteContract,
+} from "wagmi";
+import {
+  CONTRACT_ADDRESS,
+  MEDI_CHAIN_ABI,
+  WEI_PER_INR,
+  formatWeb3Error,
+} from "@/lib/contract";
+import { uploadToIPFS } from "@/lib/ipfs";
+import { useIsMounted } from "@/lib/useIsMounted";
+
+interface UserProfile {
+  wallet: `0x${string}`;
+  designation: number;
+  name: string;
+  email: string;
+  age: bigint;
+  exists: boolean;
+}
+
+const IPFS_GATEWAY =
+  process.env.NEXT_PUBLIC_IPFS_GATEWAY || "https://gateway.pinata.cloud/ipfs/";
+
+export default function DashboardPage() {
+  const mounted = useIsMounted();
+  const { address, isConnected } = useAccount();
+
+  const {
+    data: userData,
+    isLoading: loadingUser,
+    refetch: refetchUser,
+  } = useReadContract({
+    abi: MEDI_CHAIN_ABI,
+    address: CONTRACT_ADDRESS,
+    functionName: "users",
+    args: address ? [address] : undefined,
+    query: {
+      enabled: Boolean(address),
+    },
+  });
+
+  if (!mounted || loadingUser) {
+    return (
+      <div className="flex items-center justify-center py-20 text-slate-500 gap-2">
+        <Loader2 className="animate-spin" size={20} />
+        <span>Loading dashboard...</span>
+      </div>
+    );
+  }
+
+  if (!isConnected || !address) {
+    return (
+      <div className="max-w-lg mx-auto bg-[#d9effc] border border-sky-200 rounded-xl p-8 text-center space-y-4">
+        <h2 className="text-xl font-bold text-slate-800">
+          Wallet Not Connected
+        </h2>
+        <p className="text-sm text-slate-600">
+          Please connect your MetaMask wallet on the Login page.
+        </p>
+        <Link
+          href="/login"
+          className="inline-block bg-[#1b3b6f] text-white px-6 py-2 rounded-md text-sm font-semibold"
+        >
+          Go to Login
+        </Link>
+      </div>
+    );
+  }
+
+  if (!userData || !userData[5]) {
+    return (
+      <div className="max-w-lg mx-auto bg-[#d9effc] border border-sky-200 rounded-xl p-8 text-center space-y-4">
+        <h2 className="text-xl font-bold text-slate-800">
+          Account Not Registered
+        </h2>
+        <p className="text-sm text-slate-600">
+          This wallet address is not registered yet. Please register as a
+          Patient, Doctor, or Insurance Provider.
+        </p>
+        <Link
+          href="/register"
+          className="inline-block bg-[#1b3b6f] text-white px-6 py-2 rounded-md text-sm font-semibold"
+        >
+          Go to Register
+        </Link>
+      </div>
+    );
+  }
+
+  const user: UserProfile = {
+    wallet: userData[0],
+    designation: Number(userData[1]),
+    name: userData[2],
+    email: userData[3],
+    age: userData[4],
+    exists: userData[5],
+  };
+
+  if (user.designation === 1) {
+    return <PatientView user={user} onRefreshUser={() => void refetchUser()} />;
+  }
+  if (user.designation === 2) {
+    return <DoctorView user={user} />;
+  }
+  return <InsurerView user={user} />;
+}
+
+/* ========================= SHARED COMPONENTS ========================= */
+
+function TxBanner({
+  isConfirmed,
+  errorText,
+}: {
+  isConfirmed: boolean;
+  errorText: string;
+}) {
+  return (
+    <>
+      {isConfirmed && (
+        <div className="max-w-md mx-auto bg-white border border-slate-200 shadow-lg rounded-lg px-4 py-3 flex items-center gap-3 text-emerald-700">
+          <CheckCircle size={18} className="text-emerald-500 shrink-0" />
+          <div className="text-xs">
+            <p className="font-bold">ConfirmedTransaction</p>
+            <p className="text-slate-600">Transaction Confirmed!</p>
+          </div>
+        </div>
+      )}
+      {errorText && (
+        <div className="bg-red-50 border border-red-300 text-red-700 px-4 py-3 rounded-lg flex items-center gap-2 text-sm">
+          <AlertCircle size={18} className="shrink-0" />
+          <span>{errorText}</span>
+        </div>
+      )}
+    </>
+  );
+}
+
+function RecordsModal({
+  patient,
+  onClose,
+}: {
+  patient: { name: string; email: string; age: bigint; wallet: `0x${string}` };
+  onClose: () => void;
+}) {
+  const { data: records, isLoading } = useReadContract({
+    abi: MEDI_CHAIN_ABI,
+    address: CONTRACT_ADDRESS,
+    functionName: "getPatientRecords",
+    args: [patient.wallet],
+  });
+
+  return (
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+      <div className="bg-white rounded-xl shadow-2xl w-full max-w-3xl p-6 space-y-4">
+        <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+          <h3 className="text-lg font-bold text-slate-800">Medical Record:</h3>
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-slate-400 hover:text-slate-700"
+          >
+            <X size={20} />
+          </button>
+        </div>
+
+        <div className="text-xs text-slate-600 space-y-1">
+          <p>
+            <span className="font-semibold">Patient Name:</span> {patient.name}
+          </p>
+          <p>
+            <span className="font-semibold">Patient Email:</span> {patient.email}
+          </p>
+          <p>
+            <span className="font-semibold">Patient Age:</span>{" "}
+            {patient.age.toString()}
+          </p>
+          <p className="font-mono">
+            <span className="font-semibold font-sans">Address:</span>{" "}
+            {patient.wallet}
+          </p>
+        </div>
+
+        <div className="overflow-x-auto border border-slate-200 rounded-lg">
+          <table className="w-full text-xs text-left">
+            <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+              <tr>
+                <th className="px-3 py-2">Sr. No.</th>
+                <th className="px-3 py-2">Doctor Email</th>
+                <th className="px-3 py-2">Date</th>
+                <th className="px-3 py-2">Disease</th>
+                <th className="px-3 py-2">Treatment</th>
+                <th className="px-3 py-2">Prescription</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {isLoading ? (
+                <tr>
+                  <td colSpan={6} className="px-3 py-4 text-center text-slate-400">
+                    Loading records...
+                  </td>
+                </tr>
+              ) : !records || records.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-3 py-4 text-center text-slate-400">
+                    No medical records yet.
+                  </td>
+                </tr>
+              ) : (
+                records.map((rec, idx) => (
+                  <tr key={rec.id.toString()}>
+                    <td className="px-3 py-2.5">{idx + 1}</td>
+                    <td className="px-3 py-2.5">{rec.doctorEmail}</td>
+                    <td className="px-3 py-2.5">
+                      {new Date(Number(rec.timestamp) * 1000).toLocaleString()}
+                    </td>
+                    <td className="px-3 py-2.5">{rec.disease}</td>
+                    <td className="px-3 py-2.5">{rec.treatment}</td>
+                    <td className="px-3 py-2.5">
+                      {rec.ipfsCid ? (
+                        <a
+                          href={`${IPFS_GATEWAY}${rec.ipfsCid}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-block bg-[#1b3b6f] hover:bg-[#152e57] text-white px-3 py-1 rounded text-xs font-semibold"
+                        >
+                          View
+                        </a>
+                      ) : (
+                        <span className="text-slate-400">None</span>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={onClose}
+            className="bg-slate-600 hover:bg-slate-700 text-white px-4 py-1.5 rounded-md text-xs font-semibold"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ========================= PATIENT DASHBOARD ========================= */
+
+function PatientView({
+  user,
+}: {
+  user: UserProfile;
+  onRefreshUser: () => void;
+}) {
+  const [doctorEmail, setDoctorEmail] = useState("");
+  const [selectedInsurer, setSelectedInsurer] = useState("");
+  const [selectedPolicyId, setSelectedPolicyId] = useState("");
+  const [showRecords, setShowRecords] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
+
+  const {
+    writeContractAsync,
+    data: txHash,
+    isPending: isSigning,
+    error: writeError,
+  } = useWriteContract();
+  const {
+    isLoading: isConfirming,
+    isSuccess: isConfirmed,
+    error: receiptError,
+  } = useWaitForTransactionReceipt({ hash: txHash });
+
+  const { data: authorizedDocs, refetch: refetchDocs } = useReadContract({
+    abi: MEDI_CHAIN_ABI,
+    address: CONTRACT_ADDRESS,
+    functionName: "getPatientDoctors",
+    args: [user.wallet],
+  });
+
+  const { data: insurers } = useReadContract({
+    abi: MEDI_CHAIN_ABI,
+    address: CONTRACT_ADDRESS,
+    functionName: "getAllInsurers",
+  });
+
+  const { data: insurerPolicies } = useReadContract({
+    abi: MEDI_CHAIN_ABI,
+    address: CONTRACT_ADDRESS,
+    functionName: "getPoliciesByInsurer",
+    args: selectedInsurer ? [selectedInsurer as `0x${string}`] : undefined,
+    query: {
+      enabled: Boolean(selectedInsurer),
+    },
+  });
+
+  const { data: activePolicy, refetch: refetchPolicy } = useReadContract({
+    abi: MEDI_CHAIN_ABI,
+    address: CONTRACT_ADDRESS,
+    functionName: "patientPolicies",
+    args: [user.wallet],
+  });
+
+  const { data: txs, refetch: refetchTxs } = useReadContract({
+    abi: MEDI_CHAIN_ABI,
+    address: CONTRACT_ADDRESS,
+    functionName: "getUserTransactions",
+    args: [user.wallet],
+  });
+
+  useEffect(() => {
+    if (isConfirmed) {
+      void refetchDocs();
+      void refetchPolicy();
+      void refetchTxs();
+    }
+  }, [isConfirmed, refetchDocs, refetchPolicy, refetchTxs]);
+
+  const selectedPolicyObj = insurerPolicies?.find(
+    (p) => p.id.toString() === selectedPolicyId,
+  );
+
+  const handleShare = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!doctorEmail.trim()) return;
+    setErrorMsg("");
+    try {
+      await writeContractAsync({
+        abi: MEDI_CHAIN_ABI,
+        address: CONTRACT_ADDRESS,
+        functionName: "grantAccessByEmail",
+        args: [doctorEmail.trim()],
+      });
+      setDoctorEmail("");
+    } catch (err: unknown) {
+      setErrorMsg(formatWeb3Error(err));
+    }
+  };
+
+  const handleRevoke = async (docWallet: `0x${string}`) => {
+    setErrorMsg("");
+    try {
+      await writeContractAsync({
+        abi: MEDI_CHAIN_ABI,
+        address: CONTRACT_ADDRESS,
+        functionName: "revokeAccess",
+        args: [docWallet],
+      });
+    } catch (err: unknown) {
+      setErrorMsg(formatWeb3Error(err));
+    }
+  };
+
+  const handleBuyPolicy = async () => {
+    if (!selectedPolicyObj) return;
+    setErrorMsg("");
+    try {
+      await writeContractAsync({
+        abi: MEDI_CHAIN_ABI,
+        address: CONTRACT_ADDRESS,
+        functionName: "buyPolicy",
+        args: [selectedPolicyObj.id],
+        value: selectedPolicyObj.yearlyPremium * WEI_PER_INR,
+      });
+    } catch (err: unknown) {
+      setErrorMsg(formatWeb3Error(err));
+    }
+  };
+
+  const handlePayBill = async (txId: bigint, amountInr: bigint) => {
+    setErrorMsg("");
+    try {
+      await writeContractAsync({
+        abi: MEDI_CHAIN_ABI,
+        address: CONTRACT_ADDRESS,
+        functionName: "payBill",
+        args: [txId],
+        value: amountInr * WEI_PER_INR,
+      });
+    } catch (err: unknown) {
+      setErrorMsg(formatWeb3Error(err));
+    }
+  };
+
+  const busy = isSigning || isConfirming;
+  const displayError =
+    errorMsg ||
+    (writeError ? formatWeb3Error(writeError) : "") ||
+    (receiptError ? formatWeb3Error(receiptError) : "");
+
+  return (
+    <div className="space-y-6">
+      <TxBanner isConfirmed={isConfirmed} errorText={displayError} />
+
+      {/* Patient Profile */}
+      <div className="bg-[#d9effc] border border-sky-200 rounded-xl shadow-sm p-6 space-y-2">
+        <h2 className="text-xl font-bold text-slate-800">
+          Patient&apos;s Profile
+        </h2>
+        <div className="text-xs text-slate-700 space-y-1">
+          <p>
+            <span className="font-semibold">Name:</span> {user.name}
+          </p>
+          <p>
+            <span className="font-semibold">Email:</span> {user.email}
+          </p>
+          <p>
+            <span className="font-semibold">Age:</span> {user.age.toString()}
+          </p>
+          <p className="font-mono">
+            <span className="font-semibold font-sans">Address:</span>{" "}
+            {user.wallet}
+          </p>
+          <div className="pt-1 flex items-center gap-3">
+            <span className="font-semibold">Your records are stored here:</span>
+            <button
+              type="button"
+              onClick={() => setShowRecords(true)}
+              className="bg-[#1b3b6f] hover:bg-[#152e57] text-white px-3 py-1 rounded text-xs font-semibold"
+            >
+              View Records
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Share Medical Record with Doctor */}
+      <div className="bg-[#d9effc] border border-sky-200 rounded-xl shadow-sm p-6 space-y-5">
+        <h3 className="text-lg font-bold text-slate-800">
+          Share Your Medical Record with Doctor
+        </h3>
+        <form onSubmit={handleShare} className="space-y-3">
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Email
+            </label>
+            <input
+              type="email"
+              placeholder="Enter doctor's email"
+              value={doctorEmail}
+              onChange={(e) => setDoctorEmail(e.target.value)}
+              required
+              className="w-full bg-white border border-slate-300 rounded-md px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#1b3b6f]"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={busy}
+            className="bg-[#1b3b6f] hover:bg-[#152e57] disabled:bg-slate-400 text-white px-5 py-2 rounded-md text-xs font-semibold"
+          >
+            Submit
+          </button>
+        </form>
+
+        <div className="space-y-2">
+          <h4 className="text-sm font-bold text-slate-800">
+            List of Doctor&apos;s you have given access to your medical records
+          </h4>
+          <div className="bg-white border border-slate-200 rounded-lg overflow-x-auto">
+            <table className="w-full text-xs text-left">
+              <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+                <tr>
+                  <th className="px-4 py-2">Sr. No.</th>
+                  <th className="px-4 py-2">Doctor Name</th>
+                  <th className="px-4 py-2">Doctor Email</th>
+                  <th className="px-4 py-2">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {!authorizedDocs || authorizedDocs.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="px-4 py-3 text-center text-slate-400">
+                      No doctors authorized yet.
+                    </td>
+                  </tr>
+                ) : (
+                  authorizedDocs.map((doc, idx) => (
+                    <tr key={doc.wallet}>
+                      <td className="px-4 py-2.5">{idx + 1}</td>
+                      <td className="px-4 py-2.5">{doc.name}</td>
+                      <td className="px-4 py-2.5">{doc.email}</td>
+                      <td className="px-4 py-2.5">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => handleRevoke(doc.wallet)}
+                          className="bg-red-600 hover:bg-red-700 disabled:bg-slate-400 text-white px-3 py-1 rounded text-xs font-semibold"
+                        >
+                          Revoke
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      {/* Buy Insurance Policy OR Policy Details */}
+      {activePolicy && activePolicy[8] ? (
+        <div className="bg-[#d9effc] border border-sky-200 rounded-xl shadow-sm p-6 space-y-2">
+          <h3 className="text-lg font-bold text-slate-800">
+            Insurance Policy Details
+          </h3>
+          <div className="text-xs text-slate-700 space-y-1">
+            <p>
+              <span className="font-semibold">Insurance Provider Name:</span>{" "}
+              {activePolicy[2]}
+            </p>
+            <p>
+              <span className="font-semibold">Email address:</span>{" "}
+              {activePolicy[3]}
+            </p>
+            <p>
+              <span className="font-semibold">Insurance Policy Name:</span>{" "}
+              {activePolicy[4]}
+            </p>
+            <p>
+              <span className="font-semibold">Insurance Duration:</span>{" "}
+              {activePolicy[5].toString()} Year
+            </p>
+            <p>
+              <span className="font-semibold">Remaining Cover Value:</span> INR{" "}
+              {activePolicy[6].toString()}
+            </p>
+            <p>
+              <span className="font-semibold">Premium:</span> INR{" "}
+              {activePolicy[7].toString()}/year
+            </p>
+          </div>
+        </div>
+      ) : (
+        <div className="bg-[#d9effc] border border-sky-200 rounded-xl shadow-sm p-6 space-y-4">
+          <h3 className="text-lg font-bold text-slate-800">
+            Buy Insurance Policy
+          </h3>
+          <div className="space-y-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Select Insurance Provider
+              </label>
+              <select
+                value={selectedInsurer}
+                onChange={(e) => {
+                  setSelectedInsurer(e.target.value);
+                  setSelectedPolicyId("");
+                }}
+                className="w-full bg-white border border-slate-300 rounded-md px-3 py-2 text-sm outline-none"
+              >
+                <option value="">Choose</option>
+                {insurers?.map((ins) => (
+                  <option key={ins.wallet} value={ins.wallet}>
+                    {ins.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Select Insurance Policy
+              </label>
+              <select
+                value={selectedPolicyId}
+                onChange={(e) => setSelectedPolicyId(e.target.value)}
+                className="w-full bg-white border border-slate-300 rounded-md px-3 py-2 text-sm outline-none"
+              >
+                <option value="">Choose</option>
+                {insurerPolicies?.map((pol) => (
+                  <option key={pol.id.toString()} value={pol.id.toString()}>
+                    {pol.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {selectedPolicyObj && (
+              <div className="text-xs text-slate-700 space-y-1 pt-1">
+                <p>Policy Name: {selectedPolicyObj.name}</p>
+                <p>Duration: {selectedPolicyObj.periodYears.toString()} Year</p>
+                <p>Cover Value: INR {selectedPolicyObj.coverValue.toString()}</p>
+                <p>
+                  Premium: INR {selectedPolicyObj.yearlyPremium.toString()}/year
+                </p>
+              </div>
+            )}
+
+            <button
+              type="button"
+              disabled={!selectedPolicyObj || busy}
+              onClick={handleBuyPolicy}
+              className="bg-[#1b3b6f] hover:bg-[#152e57] disabled:bg-slate-400 text-white px-5 py-2 rounded-md text-xs font-semibold"
+            >
+              Buy Policy
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* List of Transactions */}
+      <div className="bg-[#d9effc] border border-sky-200 rounded-xl shadow-sm p-6 space-y-3">
+        <h3 className="text-lg font-bold text-slate-800">
+          List of Transactions
+        </h3>
+        <div className="bg-white border border-slate-200 rounded-lg overflow-x-auto">
+          <table className="w-full text-xs text-left">
+            <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+              <tr>
+                <th className="px-4 py-2">Sr. No.</th>
+                <th className="px-4 py-2">Doctor Email</th>
+                <th className="px-4 py-2">Amount</th>
+                <th className="px-4 py-2">Status</th>
+                <th className="px-4 py-2">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {!txs || txs.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-4 py-3 text-center text-slate-400">
+                    No transactions yet.
+                  </td>
+                </tr>
+              ) : (
+                txs.map((t, idx) => (
+                  <tr key={t.id.toString()}>
+                    <td className="px-4 py-2.5">{idx + 1}</td>
+                    <td className="px-4 py-2.5">{t.doctorEmail}</td>
+                    <td className="px-4 py-2.5">{t.amount.toString()}</td>
+                    <td className="px-4 py-2.5">
+                      {Number(t.status) === 1 ? (
+                        <span className="bg-emerald-500 text-white px-2.5 py-0.5 rounded-full text-[11px] font-semibold">
+                          Settled
+                        </span>
+                      ) : (
+                        <span className="bg-amber-400 text-slate-900 px-2.5 py-0.5 rounded-full text-[11px] font-semibold">
+                          Pending
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-2.5">
+                      {Number(t.status) === 0 ? (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => handlePayBill(t.id, t.amount)}
+                          className="bg-[#1b3b6f] hover:bg-[#152e57] disabled:bg-slate-400 text-white px-3 py-1 rounded text-xs font-semibold"
+                        >
+                          Pay
+                        </button>
+                      ) : (
+                        <span className="text-slate-400">Paid</span>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {showRecords && (
+        <RecordsModal patient={user} onClose={() => setShowRecords(false)} />
+      )}
+    </div>
+  );
+}
+
+/* ========================= DOCTOR DASHBOARD ========================= */
+
+function DoctorView({ user }: { user: UserProfile }) {
+  const [diagnosingPatient, setDiagnosingPatient] = useState<{
+    wallet: `0x${string}`;
+    name: string;
+    email: string;
+    age: bigint;
+  } | null>(null);
+  const [viewingPatient, setViewingPatient] = useState<{
+    wallet: `0x${string}`;
+    name: string;
+    email: string;
+    age: bigint;
+  } | null>(null);
+
+  const [disease, setDisease] = useState("");
+  const [treatment, setTreatment] = useState("");
+  const [charges, setCharges] = useState("");
+  const [rxFile, setRxFile] = useState<File | null>(null);
+  const [uploadingRx, setUploadingRx] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
+
+  const {
+    writeContractAsync,
+    data: txHash,
+    isPending: isSigning,
+    error: writeError,
+  } = useWriteContract();
+  const {
+    isLoading: isConfirming,
+    isSuccess: isConfirmed,
+    error: receiptError,
+  } = useWaitForTransactionReceipt({ hash: txHash });
+
+  const { data: patients, refetch: refetchPatients } = useReadContract({
+    abi: MEDI_CHAIN_ABI,
+    address: CONTRACT_ADDRESS,
+    functionName: "getDoctorPatients",
+    args: [user.wallet],
+  });
+
+  const { data: txs, refetch: refetchTxs } = useReadContract({
+    abi: MEDI_CHAIN_ABI,
+    address: CONTRACT_ADDRESS,
+    functionName: "getUserTransactions",
+    args: [user.wallet],
+  });
+
+  useEffect(() => {
+    if (isConfirmed) {
+      void refetchPatients();
+      void refetchTxs();
+    }
+  }, [isConfirmed, refetchPatients, refetchTxs]);
+
+  const handleSubmitDiagnosis = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!diagnosingPatient) return;
+    setErrorMsg("");
+    setUploadingRx(true);
+    try {
+      let cid = "";
+      if (rxFile) {
+        cid = await uploadToIPFS(rxFile);
+      }
+      await writeContractAsync({
+        abi: MEDI_CHAIN_ABI,
+        address: CONTRACT_ADDRESS,
+        functionName: "addDiagnosis",
+        args: [
+          diagnosingPatient.wallet,
+          disease.trim(),
+          treatment.trim(),
+          BigInt(charges || "0"),
+          cid,
+        ],
+      });
+      setDiagnosingPatient(null);
+      setDisease("");
+      setTreatment("");
+      setCharges("");
+      setRxFile(null);
+    } catch (err: unknown) {
+      setErrorMsg(formatWeb3Error(err));
+    } finally {
+      setUploadingRx(false);
+    }
+  };
+
+  const busy = isSigning || isConfirming || uploadingRx;
+  const displayError =
+    errorMsg ||
+    (writeError ? formatWeb3Error(writeError) : "") ||
+    (receiptError ? formatWeb3Error(receiptError) : "");
+
+  return (
+    <div className="space-y-6">
+      <TxBanner isConfirmed={isConfirmed} errorText={displayError} />
+
+      <div className="bg-[#d9effc] border border-sky-200 rounded-xl shadow-sm p-6 space-y-2">
+        <h2 className="text-xl font-bold text-slate-800">
+          Doctor&apos;s Profile
+        </h2>
+        <div className="text-xs text-slate-700 space-y-1">
+          <p>
+            <span className="font-semibold">Name:</span> {user.name}
+          </p>
+          <p>
+            <span className="font-semibold">Email:</span> {user.email}
+          </p>
+          <p className="font-mono">
+            <span className="font-semibold font-sans">Address:</span>{" "}
+            {user.wallet}
+          </p>
+        </div>
+      </div>
+
+      {/* List of Patient's Medical Records */}
+      <div className="bg-[#d9effc] border border-sky-200 rounded-xl shadow-sm p-6 space-y-3">
+        <h3 className="text-lg font-bold text-slate-800">
+          List of Patient&apos;s Medical Records
+        </h3>
+        <div className="bg-white border border-slate-200 rounded-lg overflow-x-auto">
+          <table className="w-full text-xs text-left">
+            <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+              <tr>
+                <th className="px-4 py-2">Sr. No.</th>
+                <th className="px-4 py-2">Patient Name</th>
+                <th className="px-4 py-2">Patient Email</th>
+                <th className="px-4 py-2">Action</th>
+                <th className="px-4 py-2">Records</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {!patients || patients.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-4 py-3 text-center text-slate-400">
+                    No patients have shared access with you yet.
+                  </td>
+                </tr>
+              ) : (
+                patients.map((pat, idx) => (
+                  <tr key={pat.wallet}>
+                    <td className="px-4 py-2.5">{idx + 1}</td>
+                    <td className="px-4 py-2.5">{pat.name}</td>
+                    <td className="px-4 py-2.5">{pat.email}</td>
+                    <td className="px-4 py-2.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDiagnosingPatient({
+                            wallet: pat.wallet,
+                            name: pat.name,
+                            email: pat.email,
+                            age: pat.age,
+                          })
+                        }
+                        className="bg-[#1b3b6f] hover:bg-[#152e57] text-white px-3 py-1 rounded text-xs font-semibold"
+                      >
+                        Diagnose
+                      </button>
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setViewingPatient({
+                            wallet: pat.wallet,
+                            name: pat.name,
+                            email: pat.email,
+                            age: pat.age,
+                          })
+                        }
+                        className="bg-[#1b3b6f] hover:bg-[#152e57] text-white px-3 py-1 rounded text-xs font-semibold"
+                      >
+                        View
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* List of Transactions */}
+      <div className="bg-[#d9effc] border border-sky-200 rounded-xl shadow-sm p-6 space-y-3">
+        <h3 className="text-lg font-bold text-slate-800">
+          List of Transactions
+        </h3>
+        <div className="bg-white border border-slate-200 rounded-lg overflow-x-auto">
+          <table className="w-full text-xs text-left">
+            <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+              <tr>
+                <th className="px-4 py-2">Sr. No.</th>
+                <th className="px-4 py-2">Sender Email</th>
+                <th className="px-4 py-2">Amount</th>
+                <th className="px-4 py-2">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {!txs || txs.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="px-4 py-3 text-center text-slate-400">
+                    No transactions yet.
+                  </td>
+                </tr>
+              ) : (
+                txs.map((t, idx) => (
+                  <tr key={t.id.toString()}>
+                    <td className="px-4 py-2.5">{idx + 1}</td>
+                    <td className="px-4 py-2.5">{t.patientEmail}</td>
+                    <td className="px-4 py-2.5">{t.amount.toString()}</td>
+                    <td className="px-4 py-2.5">
+                      {Number(t.status) === 1 ? (
+                        <span className="bg-emerald-500 text-white px-2.5 py-0.5 rounded-full text-[11px] font-semibold">
+                          Settled
+                        </span>
+                      ) : (
+                        <span className="bg-amber-400 text-slate-900 px-2.5 py-0.5 rounded-full text-[11px] font-semibold">
+                          Pending
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Diagnose Modal */}
+      {diagnosingPatient && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+          <form
+            onSubmit={handleSubmitDiagnosis}
+            className="bg-white rounded-xl shadow-2xl w-full max-w-lg p-6 space-y-4"
+          >
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+              <h3 className="text-lg font-bold text-slate-800">
+                Enter diagnosis for: {diagnosingPatient.name}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setDiagnosingPatient(null)}
+                className="text-slate-400 hover:text-slate-700"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  Disease:
+                </label>
+                <input
+                  type="text"
+                  placeholder="Enter disease"
+                  value={disease}
+                  onChange={(e) => setDisease(e.target.value)}
+                  required
+                  className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm outline-none"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  Treatment:
+                </label>
+                <input
+                  type="text"
+                  placeholder="Enter the treatment in details"
+                  value={treatment}
+                  onChange={(e) => setTreatment(e.target.value)}
+                  required
+                  className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm outline-none"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  Medical Charges:
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  placeholder="Enter medical charges incurred"
+                  value={charges}
+                  onChange={(e) => setCharges(e.target.value)}
+                  required
+                  className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm outline-none"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  Upload Prescription
+                </label>
+                <input
+                  type="file"
+                  onChange={(e) => setRxFile(e.target.files?.[0] || null)}
+                  className="w-full border border-slate-300 rounded-md px-3 py-1.5 text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setDiagnosingPatient(null)}
+                className="bg-slate-600 hover:bg-slate-700 text-white px-4 py-2 rounded-md text-xs font-semibold"
+              >
+                Close
+              </button>
+              <button
+                type="submit"
+                disabled={busy}
+                className="bg-[#1b3b6f] hover:bg-[#152e57] disabled:bg-slate-400 text-white px-4 py-2 rounded-md text-xs font-semibold flex items-center gap-1.5"
+              >
+                {busy && <Loader2 size={14} className="animate-spin" />}
+                {uploadingRx ? "Uploading..." : "Submit Diagnosis"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {viewingPatient && (
+        <RecordsModal
+          patient={viewingPatient}
+          onClose={() => setViewingPatient(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+/* ========================= INSURER DASHBOARD ========================= */
+
+function InsurerView({ user }: { user: UserProfile }) {
+  const [policyName, setPolicyName] = useState("");
+  const [coverValue, setCoverValue] = useState("");
+  const [yearlyPremium, setYearlyPremium] = useState("");
+  const [periodYears, setPeriodYears] = useState("");
+  const [viewingCustomer, setViewingCustomer] = useState<{
+    wallet: `0x${string}`;
+    name: string;
+    email: string;
+    age: bigint;
+  } | null>(null);
+  const [errorMsg, setErrorMsg] = useState("");
+
+  const {
+    writeContractAsync,
+    data: txHash,
+    isPending: isSigning,
+    error: writeError,
+  } = useWriteContract();
+  const {
+    isLoading: isConfirming,
+    isSuccess: isConfirmed,
+    error: receiptError,
+  } = useWaitForTransactionReceipt({ hash: txHash });
+
+  const { data: policies, refetch: refetchPolicies } = useReadContract({
+    abi: MEDI_CHAIN_ABI,
+    address: CONTRACT_ADDRESS,
+    functionName: "getPoliciesByInsurer",
+    args: [user.wallet],
+  });
+
+  const { data: customers, refetch: refetchCustomers } = useReadContract({
+    abi: MEDI_CHAIN_ABI,
+    address: CONTRACT_ADDRESS,
+    functionName: "getInsurerCustomers",
+    args: [user.wallet],
+  });
+
+  const { data: claims, refetch: refetchClaims } = useReadContract({
+    abi: MEDI_CHAIN_ABI,
+    address: CONTRACT_ADDRESS,
+    functionName: "getInsurerClaims",
+    args: [user.wallet],
+  });
+
+  useEffect(() => {
+    if (isConfirmed) {
+      void refetchPolicies();
+      void refetchCustomers();
+      void refetchClaims();
+    }
+  }, [isConfirmed, refetchPolicies, refetchCustomers, refetchClaims]);
+
+  const handleCreatePolicy = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg("");
+    try {
+      await writeContractAsync({
+        abi: MEDI_CHAIN_ABI,
+        address: CONTRACT_ADDRESS,
+        functionName: "createPolicy",
+        args: [
+          policyName.trim(),
+          BigInt(coverValue || "0"),
+          BigInt(yearlyPremium || "0"),
+          BigInt(periodYears || "1"),
+        ],
+      });
+      setPolicyName("");
+      setCoverValue("");
+      setYearlyPremium("");
+      setPeriodYears("");
+    } catch (err: unknown) {
+      setErrorMsg(formatWeb3Error(err));
+    }
+  };
+
+  const handleClaimAction = async (
+    claimId: bigint,
+    amountInr: bigint,
+    action: "approve" | "reject",
+  ) => {
+    setErrorMsg("");
+    try {
+      if (action === "approve") {
+        await writeContractAsync({
+          abi: MEDI_CHAIN_ABI,
+          address: CONTRACT_ADDRESS,
+          functionName: "approveClaim",
+          args: [claimId],
+          value: amountInr * WEI_PER_INR,
+        });
+      } else {
+        await writeContractAsync({
+          abi: MEDI_CHAIN_ABI,
+          address: CONTRACT_ADDRESS,
+          functionName: "rejectClaim",
+          args: [claimId],
+        });
+      }
+    } catch (err: unknown) {
+      setErrorMsg(formatWeb3Error(err));
+    }
+  };
+
+  const busy = isSigning || isConfirming;
+  const displayError =
+    errorMsg ||
+    (writeError ? formatWeb3Error(writeError) : "") ||
+    (receiptError ? formatWeb3Error(receiptError) : "");
+
+  return (
+    <div className="space-y-6">
+      <TxBanner isConfirmed={isConfirmed} errorText={displayError} />
+
+      <div className="bg-[#d9effc] border border-sky-200 rounded-xl shadow-sm p-6 space-y-2">
+        <h2 className="text-xl font-bold text-slate-800">
+          Insurer&apos;s Profile
+        </h2>
+        <div className="text-xs text-slate-700 space-y-1">
+          <p>
+            <span className="font-semibold">Name:</span> {user.name}
+          </p>
+          <p>
+            <span className="font-semibold">Email:</span> {user.email}
+          </p>
+          <p className="font-mono">
+            <span className="font-semibold font-sans">Address:</span>{" "}
+            {user.wallet}
+          </p>
+        </div>
+      </div>
+
+      {/* Create New Insurance Policy */}
+      <div className="bg-[#d9effc] border border-sky-200 rounded-xl shadow-sm p-6 space-y-4">
+        <h3 className="text-lg font-bold text-slate-800">
+          Create New Insurance Policy
+        </h3>
+        <form onSubmit={handleCreatePolicy} className="space-y-3 text-xs">
+          <div>
+            <label className="block font-semibold text-slate-700 mb-1">
+              Policy Name
+            </label>
+            <input
+              type="text"
+              placeholder="Enter policy name"
+              value={policyName}
+              onChange={(e) => setPolicyName(e.target.value)}
+              required
+              className="w-full bg-white border border-slate-300 rounded-md px-3 py-2 text-sm outline-none"
+            />
+          </div>
+          <div>
+            <label className="block font-semibold text-slate-700 mb-1">
+              Cover Value in INR
+            </label>
+            <input
+              type="number"
+              min="1"
+              placeholder="Enter the cover value in INR"
+              value={coverValue}
+              onChange={(e) => setCoverValue(e.target.value)}
+              required
+              className="w-full bg-white border border-slate-300 rounded-md px-3 py-2 text-sm outline-none"
+            />
+          </div>
+          <div>
+            <label className="block font-semibold text-slate-700 mb-1">
+              Yearly Premium in INR
+            </label>
+            <input
+              type="number"
+              min="1"
+              placeholder="Enter the annual premium in INR"
+              value={yearlyPremium}
+              onChange={(e) => setYearlyPremium(e.target.value)}
+              required
+              className="w-full bg-white border border-slate-300 rounded-md px-3 py-2 text-sm outline-none"
+            />
+          </div>
+          <div>
+            <label className="block font-semibold text-slate-700 mb-1">
+              Policy Period (in years)
+            </label>
+            <input
+              type="number"
+              min="1"
+              placeholder="Enter policy duration"
+              value={periodYears}
+              onChange={(e) => setPeriodYears(e.target.value)}
+              required
+              className="w-full bg-white border border-slate-300 rounded-md px-3 py-2 text-sm outline-none"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={busy}
+            className="bg-[#1b3b6f] hover:bg-[#152e57] disabled:bg-slate-400 text-white px-5 py-2 rounded-md text-xs font-semibold"
+          >
+            Create Policy
+          </button>
+        </form>
+      </div>
+
+      {/* List of Policies */}
+      <div className="bg-[#d9effc] border border-sky-200 rounded-xl shadow-sm p-6 space-y-3">
+        <h3 className="text-lg font-bold text-slate-800">List of Policies</h3>
+        <div className="bg-white border border-slate-200 rounded-lg overflow-x-auto">
+          <table className="w-full text-xs text-left">
+            <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+              <tr>
+                <th className="px-4 py-2">Sr. No.</th>
+                <th className="px-4 py-2">Policy Name</th>
+                <th className="px-4 py-2">Policy Cover</th>
+                <th className="px-4 py-2">Policy Premium</th>
+                <th className="px-4 py-2">Policy Duration</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {!policies || policies.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-4 py-3 text-center text-slate-400">
+                    No policies created yet.
+                  </td>
+                </tr>
+              ) : (
+                policies.map((p, idx) => (
+                  <tr key={p.id.toString()}>
+                    <td className="px-4 py-2.5">{idx + 1}</td>
+                    <td className="px-4 py-2.5">{p.name}</td>
+                    <td className="px-4 py-2.5">INR {p.coverValue.toString()}</td>
+                    <td className="px-4 py-2.5">
+                      INR {p.yearlyPremium.toString()}/year
+                    </td>
+                    <td className="px-4 py-2.5">
+                      {p.periodYears.toString()} Years
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* List of Customers */}
+      <div className="bg-[#d9effc] border border-sky-200 rounded-xl shadow-sm p-6 space-y-3">
+        <h3 className="text-lg font-bold text-slate-800">List of Customers</h3>
+        <div className="bg-white border border-slate-200 rounded-lg overflow-x-auto">
+          <table className="w-full text-xs text-left">
+            <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+              <tr>
+                <th className="px-4 py-2">Sr. No.</th>
+                <th className="px-4 py-2">Customer Name</th>
+                <th className="px-4 py-2">Customer Email</th>
+                <th className="px-4 py-2">Records</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {!customers || customers.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="px-4 py-3 text-center text-slate-400">
+                    No customers yet.
+                  </td>
+                </tr>
+              ) : (
+                customers.map((c, idx) => (
+                  <tr key={c.wallet}>
+                    <td className="px-4 py-2.5">{idx + 1}</td>
+                    <td className="px-4 py-2.5">{c.name}</td>
+                    <td className="px-4 py-2.5">{c.email}</td>
+                    <td className="px-4 py-2.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setViewingCustomer({
+                            wallet: c.wallet,
+                            name: c.name,
+                            email: c.email,
+                            age: c.age,
+                          })
+                        }
+                        className="bg-[#1b3b6f] hover:bg-[#152e57] text-white px-3 py-1 rounded text-xs font-semibold"
+                      >
+                        View
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* List of Claims */}
+      <div className="bg-[#d9effc] border border-sky-200 rounded-xl shadow-sm p-6 space-y-3">
+        <h3 className="text-lg font-bold text-slate-800">List of Claims</h3>
+        <div className="bg-white border border-slate-200 rounded-lg overflow-x-auto">
+          <table className="w-full text-xs text-left">
+            <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+              <tr>
+                <th className="px-4 py-2">Sr. No.</th>
+                <th className="px-4 py-2">Patient Email</th>
+                <th className="px-4 py-2">Doctor Email</th>
+                <th className="px-4 py-2">Policy Name</th>
+                <th className="px-4 py-2">Claim Value</th>
+                <th className="px-4 py-2">Status</th>
+                <th className="px-4 py-2">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {!claims || claims.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-4 py-3 text-center text-slate-400">
+                    No claims submitted yet.
+                  </td>
+                </tr>
+              ) : (
+                claims.map((cl, idx) => (
+                  <tr key={cl.id.toString()}>
+                    <td className="px-4 py-2.5">{idx + 1}</td>
+                    <td className="px-4 py-2.5">{cl.patientEmail}</td>
+                    <td className="px-4 py-2.5">{cl.doctorEmail}</td>
+                    <td className="px-4 py-2.5">{cl.policyName}</td>
+                    <td className="px-4 py-2.5">INR {cl.amount.toString()}</td>
+                    <td className="px-4 py-2.5">
+                      {Number(cl.status) === 1 ? (
+                        <span className="bg-emerald-500 text-white px-2.5 py-0.5 rounded-full text-[11px] font-semibold">
+                          Approved
+                        </span>
+                      ) : Number(cl.status) === 2 ? (
+                        <span className="bg-red-500 text-white px-2.5 py-0.5 rounded-full text-[11px] font-semibold">
+                          Rejected
+                        </span>
+                      ) : (
+                        <span className="bg-amber-400 text-slate-900 px-2.5 py-0.5 rounded-full text-[11px] font-semibold">
+                          Pending
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-2.5">
+                      {Number(cl.status) === 0 ? (
+                        <select
+                          defaultValue=""
+                          disabled={busy}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            if (val === "approve" || val === "reject") {
+                              void handleClaimAction(cl.id, cl.amount, val);
+                            }
+                          }}
+                          className="bg-[#1b3b6f] text-white px-2.5 py-1 rounded text-xs font-semibold outline-none"
+                        >
+                          <option value="" disabled>
+                            Action
+                          </option>
+                          <option value="approve">Approve</option>
+                          <option value="reject">Reject</option>
+                        </select>
+                      ) : (
+                        <span className="text-slate-400">Processed</span>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {viewingCustomer && (
+        <RecordsModal
+          patient={viewingCustomer}
+          onClose={() => setViewingCustomer(null)}
+        />
+      )}
+    </div>
+  );
+}
