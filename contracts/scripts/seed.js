@@ -78,10 +78,10 @@ async function main() {
     );
   }
 
-  const MediChain = await ethers.getContractFactory("MediChain");
-  const medichain = MediChain.attach(contractAddress);
+  const ArogyaSutra = await ethers.getContractFactory("ArogyaSutra");
+  const arogyaSutra = ArogyaSutra.attach(contractAddress);
 
-  console.log(`Seeding MediChain at ${contractAddress}...`);
+  console.log(`Seeding ArogyaSutra at ${contractAddress}...`);
   console.log(
     `Note: Accounts #0 - #49 (50 wallets) are left untouched for manual testing.\n`
   );
@@ -97,9 +97,9 @@ async function main() {
     const first = FIRST_NAMES[(idx - 1) % FIRST_NAMES.length];
     const last = LAST_NAMES[(idx * 3) % LAST_NAMES.length];
     const name = `${first} ${last}`;
-    const email = `patient${idx}.${first.toLowerCase()}@medichain.com`;
+    const email = `patient${idx}.${first.toLowerCase()}@arogyasutra.com`;
     const age = 18 + (idx % 50);
-    if (await safeRegister(medichain, signers[i], 1, name, email, age)) {
+    if (await safeRegister(arogyaSutra, signers[i], 1, name, email, age)) {
       patientCount++;
     }
   }
@@ -111,9 +111,9 @@ async function main() {
     const first = FIRST_NAMES[(idx + 7) % FIRST_NAMES.length];
     const last = LAST_NAMES[(idx * 5) % LAST_NAMES.length];
     const name = `Dr. ${first} ${last}`;
-    const email = `dr.${first.toLowerCase()}${idx}@medichain.com`;
+    const email = `dr.${first.toLowerCase()}${idx}@arogyasutra.com`;
     const age = 28 + (idx % 35);
-    if (await safeRegister(medichain, signers[i], 2, name, email, age)) {
+    if (await safeRegister(arogyaSutra, signers[i], 2, name, email, age)) {
       doctorCount++;
     }
     if (sampleDoctors.length < 10) {
@@ -131,16 +131,16 @@ async function main() {
         ? baseCompany
         : `${baseCompany} (${REGIONS[idx % REGIONS.length]})`;
     const slug = baseCompany.toLowerCase().replace(/[^a-z0-9]+/g, ".");
-    const email = `claims.${slug}${idx + 1}@medichain.com`;
+    const email = `claims.${slug}${idx + 1}@arogyasutra.com`;
     const age = 10 + (idx % 25);
 
-    const registered = await safeRegister(medichain, signers[i], 3, company, email, age);
+    const registered = await safeRegister(arogyaSutra, signers[i], 3, company, email, age);
     if (registered) {
       insurerCount++;
       for (let t = 0; t < 2; t++) {
         const tier = POLICY_TIERS[(idx + t) % POLICY_TIERS.length];
         const policyName = `${baseCompany.split(" ")[0]} ${tier.suffix}`;
-        const tx = await medichain
+        const tx = await arogyaSutra
           .connect(signers[i])
           .createPolicy(policyName, tier.cover, tier.premium, tier.years);
         await tx.wait();

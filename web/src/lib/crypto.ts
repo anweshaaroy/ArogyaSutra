@@ -17,7 +17,7 @@ function fromBase64(base64: string): Uint8Array {
 
 async function deriveAesKey(patientWallet: string): Promise<CryptoKey> {
   const encoder = new TextEncoder();
-  const seed = encoder.encode(`${patientWallet.toLowerCase()}:medichain-rx-v1`);
+  const seed = encoder.encode(`${patientWallet.toLowerCase()}:arogyasutra-rx-v1`);
   const hash = await crypto.subtle.digest("SHA-256", seed);
   return crypto.subtle.importKey("raw", hash, { name: "AES-GCM" }, false, [
     "encrypt",

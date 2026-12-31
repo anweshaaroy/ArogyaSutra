@@ -1,4 +1,4 @@
-export const MEDI_CHAIN_ABI = [
+export const AROGYA_SUTRA_ABI = [
   {
     inputs: [],
     name: "WEI_PER_INR",

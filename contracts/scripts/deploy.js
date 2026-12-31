@@ -2,12 +2,12 @@ import pkg from "hardhat";
 const { ethers } = pkg;
 
 async function main() {
-  const MediChain = await ethers.getContractFactory("MediChain");
-  const medichain = await MediChain.deploy();
+  const ArogyaSutra = await ethers.getContractFactory("ArogyaSutra");
+  const arogyaSutra = await ArogyaSutra.deploy();
 
-  await medichain.waitForDeployment();
+  await arogyaSutra.waitForDeployment();
 
-  console.log(`MediChain deployed to: ${await medichain.getAddress()}`);
+  console.log(`ArogyaSutra deployed to: ${await arogyaSutra.getAddress()}`);
 }
 
 main().catch((error) => {

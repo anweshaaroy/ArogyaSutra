@@ -15,7 +15,7 @@ import { metaMask } from "wagmi/connectors";
 import {
   ACTIVE_CHAIN,
   CONTRACT_ADDRESS,
-  MEDI_CHAIN_ABI,
+  AROGYA_SUTRA_ABI,
   formatWeb3Error,
 } from "@/lib/contract";
 import { useIsMounted } from "@/lib/useIsMounted";
@@ -69,7 +69,7 @@ export default function RegisterPage() {
           ? await publicClient.getTransactionCount({ address })
           : undefined;
       await writeContractAsync({
-        abi: MEDI_CHAIN_ABI,
+        abi: AROGYA_SUTRA_ABI,
         address: CONTRACT_ADDRESS,
         functionName: "register",
         args: [

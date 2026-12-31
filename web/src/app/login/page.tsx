@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useAccount, useConnect, useReadContract } from "wagmi";
 import { metaMask } from "wagmi/connectors";
-import { CONTRACT_ADDRESS, MEDI_CHAIN_ABI } from "@/lib/contract";
+import { CONTRACT_ADDRESS, AROGYA_SUTRA_ABI } from "@/lib/contract";
 import { useIsMounted } from "@/lib/useIsMounted";
 
 export default function LoginPage() {
@@ -16,7 +16,7 @@ export default function LoginPage() {
   const [errorMsg, setErrorMsg] = useState("");
 
   const { data: user, isFetching } = useReadContract({
-    abi: MEDI_CHAIN_ABI,
+    abi: AROGYA_SUTRA_ABI,
     address: CONTRACT_ADDRESS,
     functionName: "users",
     args: address ? [address] : undefined,

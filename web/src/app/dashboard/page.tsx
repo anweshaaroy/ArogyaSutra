@@ -26,7 +26,7 @@ import {
 } from "wagmi";
 import {
   CONTRACT_ADDRESS,
-  MEDI_CHAIN_ABI,
+  AROGYA_SUTRA_ABI,
   WEI_PER_INR,
   formatWeb3Error,
 } from "@/lib/contract";
@@ -55,7 +55,7 @@ export default function DashboardPage() {
     isLoading: loadingUser,
     refetch: refetchUser,
   } = useReadContract({
-    abi: MEDI_CHAIN_ABI,
+    abi: AROGYA_SUTRA_ABI,
     address: CONTRACT_ADDRESS,
     functionName: "users",
     args: address ? [address] : undefined,
@@ -168,7 +168,7 @@ function RecordsModal({
   onClose: () => void;
 }) {
   const { data: records, isLoading } = useReadContract({
-    abi: MEDI_CHAIN_ABI,
+    abi: AROGYA_SUTRA_ABI,
     address: CONTRACT_ADDRESS,
     functionName: "getPatientRecords",
     args: [patient.wallet],
@@ -499,26 +499,26 @@ function PatientView({
   } = useWaitForTransactionReceipt({ hash: txHash });
 
   const { data: authorizedDocs, refetch: refetchDocs } = useReadContract({
-    abi: MEDI_CHAIN_ABI,
+    abi: AROGYA_SUTRA_ABI,
     address: CONTRACT_ADDRESS,
     functionName: "getPatientDoctors",
     args: [user.wallet],
   });
 
   const { data: allDoctors } = useReadContract({
-    abi: MEDI_CHAIN_ABI,
+    abi: AROGYA_SUTRA_ABI,
     address: CONTRACT_ADDRESS,
     functionName: "getAllDoctors",
   });
 
   const { data: insurers } = useReadContract({
-    abi: MEDI_CHAIN_ABI,
+    abi: AROGYA_SUTRA_ABI,
     address: CONTRACT_ADDRESS,
     functionName: "getAllInsurers",
   });
 
   const { data: insurerPolicies } = useReadContract({
-    abi: MEDI_CHAIN_ABI,
+    abi: AROGYA_SUTRA_ABI,
     address: CONTRACT_ADDRESS,
     functionName: "getPoliciesByInsurer",
     args: selectedInsurer ? [selectedInsurer as `0x${string}`] : undefined,
@@ -528,21 +528,21 @@ function PatientView({
   });
 
   const { data: activePolicy, refetch: refetchPolicy } = useReadContract({
-    abi: MEDI_CHAIN_ABI,
+    abi: AROGYA_SUTRA_ABI,
     address: CONTRACT_ADDRESS,
     functionName: "patientPolicies",
     args: [user.wallet],
   });
 
   const { data: txs, refetch: refetchTxs } = useReadContract({
-    abi: MEDI_CHAIN_ABI,
+    abi: AROGYA_SUTRA_ABI,
     address: CONTRACT_ADDRESS,
     functionName: "getUserTransactions",
     args: [user.wallet],
   });
 
   const { data: insurerClaims, refetch: refetchPatientClaims } = useReadContract({
-    abi: MEDI_CHAIN_ABI,
+    abi: AROGYA_SUTRA_ABI,
     address: CONTRACT_ADDRESS,
     functionName: "getInsurerClaims",
     args:
@@ -579,7 +579,7 @@ function PatientView({
     setErrorMsg("");
     try {
       await writeContractAsync({
-        abi: MEDI_CHAIN_ABI,
+        abi: AROGYA_SUTRA_ABI,
         address: CONTRACT_ADDRESS,
         functionName: "grantAccessByEmail",
         args: [doctorEmail.trim()],
@@ -594,7 +594,7 @@ function PatientView({
     setErrorMsg("");
     try {
       await writeContractAsync({
-        abi: MEDI_CHAIN_ABI,
+        abi: AROGYA_SUTRA_ABI,
         address: CONTRACT_ADDRESS,
         functionName: "revokeAccess",
         args: [docWallet],
@@ -609,7 +609,7 @@ function PatientView({
     setErrorMsg("");
     try {
       await writeContractAsync({
-        abi: MEDI_CHAIN_ABI,
+        abi: AROGYA_SUTRA_ABI,
         address: CONTRACT_ADDRESS,
         functionName: "buyPolicy",
         args: [selectedPolicyObj.id],
@@ -624,7 +624,7 @@ function PatientView({
     setErrorMsg("");
     try {
       await writeContractAsync({
-        abi: MEDI_CHAIN_ABI,
+        abi: AROGYA_SUTRA_ABI,
         address: CONTRACT_ADDRESS,
         functionName: "payBill",
         args: [txId],
@@ -1081,14 +1081,14 @@ function DoctorView({ user }: { user: UserProfile }) {
   } = useWaitForTransactionReceipt({ hash: txHash });
 
   const { data: patients, refetch: refetchPatients } = useReadContract({
-    abi: MEDI_CHAIN_ABI,
+    abi: AROGYA_SUTRA_ABI,
     address: CONTRACT_ADDRESS,
     functionName: "getDoctorPatients",
     args: [user.wallet],
   });
 
   const { data: txs, refetch: refetchTxs } = useReadContract({
-    abi: MEDI_CHAIN_ABI,
+    abi: AROGYA_SUTRA_ABI,
     address: CONTRACT_ADDRESS,
     functionName: "getUserTransactions",
     args: [user.wallet],
@@ -1116,7 +1116,7 @@ function DoctorView({ user }: { user: UserProfile }) {
         cid = await uploadToIPFS(encryptedFile);
       }
       await writeContractAsync({
-        abi: MEDI_CHAIN_ABI,
+        abi: AROGYA_SUTRA_ABI,
         address: CONTRACT_ADDRESS,
         functionName: "addDiagnosis",
         args: [
@@ -1442,21 +1442,21 @@ function InsurerView({ user }: { user: UserProfile }) {
   } = useWaitForTransactionReceipt({ hash: txHash });
 
   const { data: policies, refetch: refetchPolicies } = useReadContract({
-    abi: MEDI_CHAIN_ABI,
+    abi: AROGYA_SUTRA_ABI,
     address: CONTRACT_ADDRESS,
     functionName: "getPoliciesByInsurer",
     args: [user.wallet],
   });
 
   const { data: customers, refetch: refetchCustomers } = useReadContract({
-    abi: MEDI_CHAIN_ABI,
+    abi: AROGYA_SUTRA_ABI,
     address: CONTRACT_ADDRESS,
     functionName: "getInsurerCustomers",
     args: [user.wallet],
   });
 
   const { data: claims, refetch: refetchClaims } = useReadContract({
-    abi: MEDI_CHAIN_ABI,
+    abi: AROGYA_SUTRA_ABI,
     address: CONTRACT_ADDRESS,
     functionName: "getInsurerClaims",
     args: [user.wallet],
@@ -1475,7 +1475,7 @@ function InsurerView({ user }: { user: UserProfile }) {
     setErrorMsg("");
     try {
       await writeContractAsync({
-        abi: MEDI_CHAIN_ABI,
+        abi: AROGYA_SUTRA_ABI,
         address: CONTRACT_ADDRESS,
         functionName: "createPolicy",
         args: [
@@ -1503,7 +1503,7 @@ function InsurerView({ user }: { user: UserProfile }) {
     try {
       if (action === "approve") {
         await writeContractAsync({
-          abi: MEDI_CHAIN_ABI,
+          abi: AROGYA_SUTRA_ABI,
           address: CONTRACT_ADDRESS,
           functionName: "approveClaim",
           args: [claimId],
@@ -1511,7 +1511,7 @@ function InsurerView({ user }: { user: UserProfile }) {
         });
       } else {
         await writeContractAsync({
-          abi: MEDI_CHAIN_ABI,
+          abi: AROGYA_SUTRA_ABI,
           address: CONTRACT_ADDRESS,
           functionName: "rejectClaim",
           args: [claimId],
