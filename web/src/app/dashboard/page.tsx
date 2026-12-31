@@ -685,13 +685,18 @@ function PatientView({
         </h2>
         <div className="text-sm text-slate-700 space-y-1.5">
           <p>
-            <span className="font-semibold">Name:</span> {user.name}
+            <span className="font-semibold">Name:</span>{" "}
+            <span className="font-medium text-slate-900">{user.name}</span>
           </p>
           <p>
-            <span className="font-semibold">Email:</span> {user.email}
+            <span className="font-semibold">Email:</span>{" "}
+            <span className="font-medium text-slate-900">{user.email}</span>
           </p>
           <p>
-            <span className="font-semibold">Age:</span> {user.age.toString()}
+            <span className="font-semibold">Age:</span>{" "}
+            <span className="font-medium text-slate-900">
+              {user.age.toString()}
+            </span>
           </p>
           <p className="font-mono text-xs text-slate-600">
             <span className="font-semibold font-sans text-sm text-slate-700">
@@ -726,48 +731,50 @@ function PatientView({
           Share Your Medical Record with Doctor
         </h3>
         <form onSubmit={handleShare} className="space-y-3">
-          <div>
-            <label className="block text-sm font-semibold text-slate-700 mb-1">
-              Search Doctor
-            </label>
-            <input
-              type="text"
-              placeholder="Search by doctor name or email (e.g. Kabir)..."
-              value={doctorSearch}
-              onChange={(e) => setDoctorSearch(e.target.value)}
-              className="w-full bg-white border border-slate-300 rounded-md px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#1b3b6f]"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-semibold text-slate-700 mb-1">
-              Select Doctor
-            </label>
-            <select
-              value={doctorEmail}
-              onChange={(e) => setDoctorEmail(e.target.value)}
-              className="w-full bg-white border border-slate-300 rounded-md px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#1b3b6f]"
-            >
-              <option value="">Choose a Doctor</option>
-              {(allDoctors || [])
-                .filter((doc) => {
-                  const alreadyAuthorized = (authorizedDocs || []).some(
-                    (auth) =>
-                      auth.wallet.toLowerCase() === doc.wallet.toLowerCase(),
-                  );
-                  if (alreadyAuthorized) return false;
-                  const q = doctorSearch.trim().toLowerCase();
-                  if (!q) return true;
-                  return (
-                    doc.name.toLowerCase().includes(q) ||
-                    doc.email.toLowerCase().includes(q)
-                  );
-                })
-                .map((doc) => (
-                  <option key={doc.wallet} value={doc.email}>
-                    {doc.name} ({doc.email})
-                  </option>
-                ))}
-            </select>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-1">
+                Search Doctor
+              </label>
+              <input
+                type="text"
+                placeholder="Search by doctor name or email (e.g. Kabir)..."
+                value={doctorSearch}
+                onChange={(e) => setDoctorSearch(e.target.value)}
+                className="w-full bg-white border border-slate-300 rounded-md px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#1b3b6f]"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-1">
+                Select Doctor
+              </label>
+              <select
+                value={doctorEmail}
+                onChange={(e) => setDoctorEmail(e.target.value)}
+                className="w-full bg-white border border-slate-300 rounded-md px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#1b3b6f]"
+              >
+                <option value="">Choose a Doctor</option>
+                {(allDoctors || [])
+                  .filter((doc) => {
+                    const alreadyAuthorized = (authorizedDocs || []).some(
+                      (auth) =>
+                        auth.wallet.toLowerCase() === doc.wallet.toLowerCase(),
+                    );
+                    if (alreadyAuthorized) return false;
+                    const q = doctorSearch.trim().toLowerCase();
+                    if (!q) return true;
+                    return (
+                      doc.name.toLowerCase().includes(q) ||
+                      doc.email.toLowerCase().includes(q)
+                    );
+                  })
+                  .map((doc) => (
+                    <option key={doc.wallet} value={doc.email}>
+                      {doc.name} ({doc.email})
+                    </option>
+                  ))}
+              </select>
+            </div>
           </div>
           <div>
             <label className="block text-sm font-semibold text-slate-700 mb-1">
@@ -793,10 +800,10 @@ function PatientView({
 
         <div className="space-y-2">
           <h4 className="text-sm font-bold text-slate-800">
-            List of Doctor&apos;s you have given access to your medical records
+            List of Doctors You Have Given Access To
           </h4>
           <div className="bg-white border border-slate-200 rounded-lg overflow-x-auto">
-            <table className="w-full text-xs text-left">
+            <table className="w-full text-sm text-left">
               <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
                 <tr>
                   <th className="px-4 py-2">Sr. No.</th>
