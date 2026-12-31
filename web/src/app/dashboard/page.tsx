@@ -348,7 +348,7 @@ function RecordsModal({
           </table>
         </div>
 
-        <div className="flex justify-end gap-2">
+        <div className="print:hidden flex justify-end gap-2">
           <button
             type="button"
             onClick={() => window.print()}
@@ -424,7 +424,7 @@ function QrCardModal({
           </p>
         </div>
 
-        <div className="flex justify-end gap-2">
+        <div className="print:hidden flex justify-end gap-2">
           <button
             type="button"
             onClick={() => window.print()}

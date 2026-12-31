@@ -30,7 +30,7 @@ export function Navbar() {
   };
 
   return (
-    <header className="bg-[#1b3b6f] text-white shadow-md sticky top-0 z-50">
+    <header className="print:hidden bg-[#1b3b6f] text-white shadow-md sticky top-0 z-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-8 h-14 flex items-center justify-between">
         <Link
           href="/"

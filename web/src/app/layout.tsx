@@ -35,7 +35,7 @@ export default function RootLayout({
           <main className="flex-grow max-w-6xl mx-auto px-4 sm:px-6 py-8 w-full">
             {children}
           </main>
-          <footer className="border-t border-slate-200 bg-slate-50 py-4 text-center text-xs text-slate-500">
+          <footer className="print:hidden border-t border-slate-200 bg-slate-50 py-5 text-center text-sm text-slate-600">
             ArogyaSutra &bull; Decentralized Healthcare &amp; Insurance &bull;
             Built on Ethereum &amp; IPFS
           </footer>

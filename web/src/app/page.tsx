@@ -61,17 +61,22 @@ export default function HomePage() {
           {/* Info Document Card */}
           <div className="bg-white rounded-2xl p-7 shadow-md border border-sky-100 space-y-5">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-[#1b3b6f] rounded-lg flex items-center justify-center text-white font-black text-xl">
+              <div className="w-11 h-11 bg-[#1b3b6f] rounded-lg flex items-center justify-center text-white font-black text-xl shrink-0">
                 A
               </div>
-              <h1 className="text-3xl font-extrabold text-slate-800">
-                ArogyaSutra
-              </h1>
+              <div>
+                <h1 className="text-3xl font-extrabold text-slate-800 leading-tight">
+                  ArogyaSutra
+                </h1>
+                <p className="text-xs font-semibold text-[#1b3b6f] tracking-wide">
+                  Decentralized Health Records &amp; Insurance
+                </p>
+              </div>
             </div>
 
             <div className="space-y-1.5">
-              <h2 className="text-sm font-bold text-slate-800">Blockchain:</h2>
-              <p className="text-sm text-slate-600 leading-relaxed">
+              <h2 className="text-[15px] font-bold text-slate-800">Blockchain:</h2>
+              <p className="text-[15px] text-slate-700 leading-relaxed">
                 Blockchain-based application that uses a decentralized network of
                 computers to record and verify transactions, making it virtually
                 impossible to alter or hack data stored on the blockchain.
@@ -79,10 +84,10 @@ export default function HomePage() {
             </div>
 
             <div className="space-y-1.5">
-              <h2 className="text-sm font-bold text-slate-800">
+              <h2 className="text-[15px] font-bold text-slate-800">
                 Medical Insurance:
               </h2>
-              <p className="text-sm text-slate-600 leading-relaxed">
+              <p className="text-[15px] text-slate-700 leading-relaxed">
                 ArogyaSutra streamlines health insurance by providing a secure,
                 transparent way to store, manage, and settle medical records and
                 claims directly via smart contracts.
@@ -94,48 +99,48 @@ export default function HomePage() {
 
       {/* How It Works */}
       <section className="max-w-4xl mx-auto space-y-5">
-        <div className="text-center space-y-1">
+        <div className="text-center space-y-1.5">
           <h2 className="text-2xl font-bold text-slate-800">How It Works</h2>
-          <p className="text-sm text-slate-500">
+          <p className="text-[15px] text-slate-600">
             Simple, secure healthcare &amp; insurance management in 3 steps
           </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          <div className="bg-[#d9effc] border border-sky-200 rounded-2xl p-6 space-y-2.5 shadow-sm">
+          <div className="bg-white border border-sky-200 rounded-2xl p-6 space-y-2.5 shadow-sm hover:shadow-md transition-shadow">
             <div className="w-10 h-10 bg-[#1b3b6f] text-white rounded-lg flex items-center justify-center">
               <UserCheck size={20} />
             </div>
             <h3 className="text-base font-bold text-slate-800">
               1. Register Your Role
             </h3>
-            <p className="text-sm text-slate-600 leading-relaxed">
+            <p className="text-[15px] text-slate-700 leading-relaxed">
               Connect your wallet and register once as a Patient, Doctor, or
               Insurance Provider with zero centralized passwords.
             </p>
           </div>
 
-          <div className="bg-[#d9effc] border border-sky-200 rounded-2xl p-6 space-y-2.5 shadow-sm">
+          <div className="bg-white border border-sky-200 rounded-2xl p-6 space-y-2.5 shadow-sm hover:shadow-md transition-shadow">
             <div className="w-10 h-10 bg-[#1b3b6f] text-white rounded-lg flex items-center justify-center">
               <Stethoscope size={20} />
             </div>
             <h3 className="text-base font-bold text-slate-800">
               2. Share &amp; Diagnose
             </h3>
-            <p className="text-sm text-slate-600 leading-relaxed">
+            <p className="text-[15px] text-slate-700 leading-relaxed">
               Patients choose which doctors can access their records. Doctors
               upload AES-256 encrypted prescriptions to IPFS.
             </p>
           </div>
 
-          <div className="bg-[#d9effc] border border-sky-200 rounded-2xl p-6 space-y-2.5 shadow-sm">
+          <div className="bg-white border border-sky-200 rounded-2xl p-6 space-y-2.5 shadow-sm hover:shadow-md transition-shadow">
             <div className="w-10 h-10 bg-[#1b3b6f] text-white rounded-lg flex items-center justify-center">
               <ShieldCheck size={20} />
             </div>
             <h3 className="text-base font-bold text-slate-800">
               3. Instant Insurance Claims
             </h3>
-            <p className="text-sm text-slate-600 leading-relaxed">
+            <p className="text-[15px] text-slate-700 leading-relaxed">
               Active policies automatically trigger transparent claims that
               insurers can verify and settle on-chain in seconds.
             </p>
@@ -148,8 +153,8 @@ export default function HomePage() {
         <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 flex items-center gap-3">
           <Lock size={20} className="text-[#1b3b6f] shrink-0" />
           <div>
-            <p className="font-bold text-slate-800">AES-256-GCM + IPFS</p>
-            <p className="text-xs text-slate-500">
+            <p className="font-bold text-slate-800 text-[15px]">AES-256-GCM + IPFS</p>
+            <p className="text-sm text-slate-600">
               Encrypted reports with SHA-256 integrity
             </p>
           </div>
@@ -157,8 +162,8 @@ export default function HomePage() {
         <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 flex items-center gap-3">
           <ShieldCheck size={20} className="text-[#1b3b6f] shrink-0" />
           <div>
-            <p className="font-bold text-slate-800">ECDSA Verified</p>
-            <p className="text-xs text-slate-500">
+            <p className="font-bold text-slate-800 text-[15px]">ECDSA Verified</p>
+            <p className="text-sm text-slate-600">
               Every action signed on Ethereum
             </p>
           </div>
@@ -166,8 +171,8 @@ export default function HomePage() {
         <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 flex items-center gap-3">
           <Volume2 size={20} className="text-[#1b3b6f] shrink-0" />
           <div>
-            <p className="font-bold text-slate-800">Senior-Friendly</p>
-            <p className="text-xs text-slate-500">
+            <p className="font-bold text-slate-800 text-[15px]">Senior-Friendly</p>
+            <p className="text-sm text-slate-600">
               Voice read-aloud, QR health card &amp; print
             </p>
           </div>
