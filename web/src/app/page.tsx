@@ -99,11 +99,8 @@ export default function HomePage() {
 
       {/* How It Works */}
       <section className="max-w-4xl mx-auto space-y-5">
-        <div className="text-center space-y-1.5">
+        <div className="text-center">
           <h2 className="text-2xl font-bold text-slate-800">How It Works</h2>
-          <p className="text-[15px] text-slate-600">
-            Simple, secure healthcare &amp; insurance management in 3 steps
-          </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">

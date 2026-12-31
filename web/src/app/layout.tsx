@@ -35,9 +35,25 @@ export default function RootLayout({
           <main className="flex-grow max-w-6xl mx-auto px-4 sm:px-6 py-8 w-full">
             {children}
           </main>
-          <footer className="print:hidden border-t border-slate-200 bg-slate-50 py-5 text-center text-sm text-slate-600">
-            ArogyaSutra &bull; Decentralized Healthcare &amp; Insurance &bull;
-            Built on Ethereum &amp; IPFS
+          <footer className="print:hidden border-t border-sky-200 bg-[#d9effc]/60 py-5 text-sm text-slate-700">
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2">
+              <div className="flex items-center gap-2 font-medium">
+                <span className="font-bold text-[#1b3b6f]">ArogyaSutra</span>
+                <span className="text-slate-400">&bull;</span>
+                <span>Decentralized Healthcare &amp; Insurance on Ethereum &amp; IPFS</span>
+              </div>
+              <div className="text-slate-600">
+                Built by{" "}
+                <a
+                  href="https://github.com/anweshaaroy/ArogyaSutra"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-semibold text-[#1b3b6f] hover:underline"
+                >
+                  Anwesha
+                </a>
+              </div>
+            </div>
           </footer>
         </Web3Provider>
       </body>
