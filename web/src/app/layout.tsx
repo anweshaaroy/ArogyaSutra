@@ -15,7 +15,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "MediChain - Blockchain Medical Records & Insurance",
+  title: "ArogyaSutra - Blockchain Medical Records & Insurance",
   description:
     "Secure decentralized medical record sharing and health insurance management on Ethereum & IPFS.",
 };
@@ -36,7 +36,7 @@ export default function RootLayout({
             {children}
           </main>
           <footer className="border-t border-slate-200 bg-slate-50 py-4 text-center text-xs text-slate-500">
-            MediChain &bull; Decentralized Healthcare &amp; Insurance &bull;
+            ArogyaSutra &bull; Decentralized Healthcare &amp; Insurance &bull;
             Built on Ethereum &amp; IPFS
           </footer>
         </Web3Provider>

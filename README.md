@@ -1,9 +1,9 @@
 <div align="center">
 
-# 🏥 MediChain
+# 🏥 ArogyaSutra
 ### Decentralized Medical Records &amp; Health Insurance Platform
 
-[![MediChain CI](https://github.com/anweshaaroy/medichain/actions/workflows/ci.yml/badge.svg)](https://github.com/anweshaaroy/medichain/actions/workflows/ci.yml)
+[![ArogyaSutra CI](https://github.com/anweshaaroy/arogyasutra/actions/workflows/ci.yml/badge.svg)](https://github.com/anweshaaroy/arogyasutra/actions/workflows/ci.yml)
 ![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=next.js)
 ![Solidity](https://img.shields.io/badge/Solidity-0.8.24-363636?logo=solidity)
 ![Hardhat](https://img.shields.io/badge/Hardhat-2.x-f7df1e?logo=ethereum&logoColor=black)
@@ -21,7 +21,7 @@
 
 ## ℹ️ Problem Statement
 
-Patient medical data is often fragmented across centralized hospital databases, exposing sensitive health records to breaches, loss when switching providers, and slow, paper-heavy health insurance claim approvals. **MediChain** solves this by giving patients full control of their medical records on Ethereum while automating insurance policy purchases and claim settlements via smart contracts.
+Patient medical data is often fragmented across centralized hospital databases, exposing sensitive health records to breaches, loss when switching providers, and slow, paper-heavy health insurance claim approvals. **ArogyaSutra** solves this by giving patients full control of their medical records on Ethereum while automating insurance policy purchases and claim settlements via smart contracts.
 
 ---
 

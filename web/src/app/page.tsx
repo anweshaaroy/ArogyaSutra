@@ -62,10 +62,10 @@ export default function HomePage() {
           <div className="bg-white rounded-2xl p-7 shadow-md border border-sky-100 space-y-5">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 bg-[#1b3b6f] rounded-lg flex items-center justify-center text-white font-black text-xl">
-                M
+                A
               </div>
               <h1 className="text-3xl font-extrabold text-slate-800">
-                MediChain
+                ArogyaSutra
               </h1>
             </div>
 
@@ -83,7 +83,7 @@ export default function HomePage() {
                 Medical Insurance:
               </h2>
               <p className="text-sm text-slate-600 leading-relaxed">
-                MediChain streamlines health insurance by providing a secure,
+                ArogyaSutra streamlines health insurance by providing a secure,
                 transparent way to store, manage, and settle medical records and
                 claims directly via smart contracts.
               </p>

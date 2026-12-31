@@ -389,7 +389,7 @@ function QrCardModal({
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-md p-6 space-y-4">
         <div className="flex items-center justify-between border-b border-slate-200 pb-3">
           <h3 className="text-lg font-bold text-slate-800">
-            My MediChain Health QR Card
+            My ArogyaSutra Health QR Card
           </h3>
           <button
             type="button"

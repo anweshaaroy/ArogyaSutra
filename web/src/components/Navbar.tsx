@@ -39,7 +39,7 @@ export function Navbar() {
           <div className="w-8 h-8 bg-white/15 rounded-lg flex items-center justify-center border border-white/20">
             <Stethoscope size={18} className="text-sky-200" />
           </div>
-          <span className="text-lg font-bold tracking-tight">MediChain</span>
+          <span className="text-lg font-bold tracking-tight">ArogyaSutra</span>
         </Link>
 
         <div className="flex items-center gap-3 text-sm font-medium">
