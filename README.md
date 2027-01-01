@@ -3,17 +3,17 @@
 # 🏥 ArogyaSutra
 ### Decentralized Medical Records &amp; Health Insurance Platform
 
-[![ArogyaSutra CI](https://github.com/anweshaaroy/ArogyaSutra/actions/workflows/ci.yml/badge.svg)](https://github.com/anweshaaroy/ArogyaSutra/actions/workflows/ci.yml)
-![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=next.js)
-![Solidity](https://img.shields.io/badge/Solidity-0.8.24-363636?logo=solidity)
-![Hardhat](https://img.shields.io/badge/Hardhat-2.x-f7df1e?logo=ethereum&logoColor=black)
-![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript)
-![IPFS](https://img.shields.io/badge/Storage-Pinata%20IPFS-65c2cb)
-![Crypto](https://img.shields.io/badge/Crypto-AES--256--GCM%20%2B%20ECDSA-10b981)
+[![CI](https://github.com/anweshaaroy/ArogyaSutra/actions/workflows/ci.yml/badge.svg)](https://github.com/anweshaaroy/ArogyaSutra/actions/workflows/ci.yml)
+![Next.js](https://img.shields.io/badge/Next.js-16-000000?style=flat-square&logo=next.js)
+![Solidity](https://img.shields.io/badge/Solidity-0.8.24-363636?style=flat-square&logo=solidity)
+![Hardhat](https://img.shields.io/badge/Hardhat-2.x-f7df1e?style=flat-square&logo=ethereum&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6?style=flat-square&logo=typescript)
+![Pinata IPFS](https://img.shields.io/badge/IPFS-Pinata-65c2cb?style=flat-square)
+![Cryptography](https://img.shields.io/badge/Crypto-AES--256--GCM%20%7C%20ECDSA-10b981?style=flat-square)
 
 **Patient-owned medical records. AES-256 encrypted IPFS storage. Instant on-chain insurance claims.**
 
-[Architecture](#-architecture) • [Features](#-features) • [Security](#-cryptography--security) • [Structure](#-project-structure) • [Setup](#-local-setup) • [Roadmap](#-future-prospects)
+[Overview](#-overview) • [Architecture](#-architecture) • [Features](#-features) • [Security](#-cryptography--security) • [Smart Contract](#-smart-contract) • [Quick Start](#-quick-start) • [Roadmap](#-roadmap)
 
 </div>
 
@@ -21,12 +21,12 @@
 
 ## 📖 Overview
 
-Traditional healthcare systems lock medical records inside fragmented hospital databases, exposing sensitive data to breaches and slowing down insurance claims with manual paperwork.
-
-**ArogyaSutra** puts patients in control using **Ethereum smart contracts**, **client-side AES-256-GCM encryption**, and **Pinata IPFS**:
-- **Patient-Owned Privacy:** Only doctors explicitly authorized by the patient can view records or add diagnoses.
-- **Zero-Tamper Reports:** Prescriptions are encrypted in-browser before pinning to IPFS, with only the CID stored on-chain.
-- **Automated Claims:** Medical bills for insured patients automatically trigger on-chain claims with direct ETH settlement (`1 INR = 1e12 wei`).
+| Challenge | How ArogyaSutra Solves It |
+| :--- | :--- |
+| **Fragmented Records** | Stores portable medical history on Ethereum &amp; IPFS across clinics |
+| **Privacy &amp; Breaches** | Patient-controlled access (`Grant` / `Revoke`) + client-side `AES-256-GCM` encryption |
+| **Slow Insurance Claims** | Smart contracts trigger &amp; settle claims directly in ETH (`1 INR = 1e12 wei`) |
+| **Elderly Accessibility** | Large readable UI, **🔊 Voice Read-Aloud**, **Print**, &amp; **Health QR Card** |
 
 ---
 
@@ -34,10 +34,10 @@ Traditional healthcare systems lock medical records inside fragmented hospital d
 
 ```mermaid
 flowchart LR
-    U["Patient / Doctor / Insurer"] -->|"Sign Tx (ECDSA)"| MM["MetaMask + Wagmi/Viem"]
-    MM -->|"Access, Policies & Claims"| SC["ArogyaSutra.sol (Ethereum)"]
+    U["Patient / Doctor / Insurer"] -->|"ECDSA Signed Tx"| MM["MetaMask + Wagmi/Viem"]
+    MM -->|"Access, Policies & Claims"| SC["ArogyaSutra.sol"]
     D["Doctor Browser"] -->|"AES-256-GCM Encrypt"| WC["Web Crypto API"]
-    WC -->|"Pin Ciphertext (/api/upload)"| IPFS["Pinata IPFS (SHA-256 CID)"]
+    WC -->|"/api/upload"| IPFS["Pinata IPFS (SHA-256 CID)"]
     IPFS -->|"Fetch & Decrypt In-Browser"| U
 ```
 
@@ -45,52 +45,47 @@ flowchart LR
 
 ## ✨ Features
 
-| Role | Capabilities |
-| :--- | :--- |
-| **👤 Patient** | • Stat cards (**Authorized Doctors**, **Remaining Cover**, **Total Bills**)<br>• Search &amp; select doctors to **Grant / Revoke** access<br>• Printable **My ArogyaSutra Health QR Card** for quick hospital check-in<br>• **Medical Records Modal** with **AES-256-GCM** decryption, **🔊 Voice Read-Aloud**, and **Print**<br>• Browse insurers, buy policies, track **Insurance Claim** status, and pay self-pay bills |
-| **🩺 Doctor** | • Stat cards (**My Patients**, **Total Consultations**, **Total Billed**)<br>• View authorized patient histories &amp; submit diagnoses with INR charges<br>• Upload **AES-256-GCM encrypted** prescriptions to Pinata IPFS |
-| **🏢 Insurance Provider** | • Stat cards (**Active Policies**, **Insured Customers**, **Pending Claims**)<br>• Create health insurance policies (cover, yearly premium, duration)<br>• Review customer records &amp; **Approve / Reject** claims with direct on-chain payout |
+### 👤 Patient Portal
+- **Summary Metrics:** Live cards for **Authorized Doctors**, **Remaining Cover**, and **Total Bills**.
+- **Doctor Access Control:** 2-column **Search &amp; Select Doctor** dropdown (filters already-authorized doctors) or email input, with 1-click **Revoke**.
+- **Health QR Card:** Printable **My ArogyaSutra Health QR Card** (isolated print view) for hospital check-in.
+- **Medical Records Viewer:** In-browser **AES-256-GCM** prescription decryption, **🔊 Listen** voice read-aloud, and **Print Records**.
+- **Insurance &amp; Billing:** Browse 50+ insurers &amp; policies, buy coverage, track **Insurance Claim** status, and pay self-pay bills.
+
+### 🩺 Doctor Portal
+- **Summary Metrics:** Live cards for **My Patients**, **Total Consultations**, and **Total Billed (₹)**.
+- **Clinical Workflow:** View authorized patient histories, add diagnoses with INR charges, and upload **AES-256-GCM encrypted** prescriptions to IPFS.
+
+### 🏢 Insurance Provider Portal
+- **Summary Metrics:** Live cards for **Active Policies**, **Insured Customers**, and **Pending Claims**.
+- **Policy &amp; Claim Management:** Create insurance policies, inspect customer records, and **Approve / Reject** claims with direct on-chain payout.
 
 ---
 
 ## 🔐 Cryptography &amp; Security
 
-| Layer | Technology | Purpose |
+| Layer | Standard | Role in ArogyaSutra |
 | :--- | :--- | :--- |
-| **Authentication &amp; Tx** | `ECDSA (secp256k1)` | Cryptographic wallet signatures verified on-chain |
-| **Ledger Integrity** | `Keccak-256` | Immutable block, transaction, and address hashing |
-| **File Encryption** | `AES-256-GCM` | Client-side encryption/decryption via Web Crypto API |
-| **Document Hash** | `IPFS SHA-256 CID` | Content-addressed, tamper-proof report verification |
-| **Key Derivation** | `BIP-39 / BIP-44` | Deterministic HD wallet generation for local testing |
+| **Identity &amp; Signing** | `ECDSA (secp256k1)` | Every on-chain action is signed by the user's wallet |
+| **Ledger Integrity** | `Keccak-256` | Immutable transaction, block, and address hashing |
+| **File Confidentiality** | `AES-256-GCM` | Client-side encryption (`web/src/lib/crypto.ts`) with random 12-byte IV |
+| **Report Integrity** | `IPFS SHA-256 CID` | Content-addressed storage detects any file tampering |
+| **Wallet Derivation** | `BIP-39 / BIP-44` | Deterministic HD test accounts for local development |
 
 ---
 
-## 📁 Project Structure
+## 📜 Smart Contract
 
-```text
-ArogyaSutra/
-├── .github/workflows/ci.yml        # CI pipeline (Contracts tests + Web lint & build)
-├── contracts/
-│   ├── contracts/ArogyaSutra.sol   # Smart contract (Patient, Doctor, Insurer, Claims)
-│   ├── scripts/deploy.js           # Deployment script (localhost / Sepolia)
-│   ├── scripts/seed.js             # Seeds 250 users + 100 policies (#0–#49 free)
-│   ├── test/ArogyaSutra.test.js    # Hardhat Mocha & Chai unit tests
-│   └── hardhat.config.js           # Solidity 0.8.24 + 300 accounts + Sepolia config
-└── web/
-    ├── src/app/
-    │   ├── api/upload/route.ts     # Server-side Pinata IPFS upload route
-    │   ├── dashboard/page.tsx      # Role dashboards, QR Card, Voice & Print modals
-    │   ├── login/page.tsx          # MetaMask wallet login
-    │   ├── register/page.tsx       # Role registration with chain guard
-    │   ├── layout.tsx              # Plus Jakarta Sans, JetBrains Mono & Footer
-    │   └── page.tsx                # Landing page (Hero, How It Works, Security)
-    ├── src/components/             # Navbar (network badge) & Web3Provider
-    └── src/lib/                    # contract.ts, crypto.ts, ipfs.ts, useIsMounted.ts
-```
+[`contracts/contracts/ArogyaSutra.sol`](contracts/contracts/ArogyaSutra.sol) — Solidity `0.8.24`:
+
+- **Access &amp; Identity:** `register`, `grantAccessByEmail`, `revokeAccess`
+- **Diagnosis &amp; Billing:** `addDiagnosis`, `payBill`
+- **Insurance:** `createPolicy`, `buyPolicy`, `approveClaim`, `rejectClaim`
+- **Read Views:** `getAllDoctors`, `getAllInsurers`, `getPatientDoctors`, `getDoctorPatients`, `getPatientRecords`, `getPoliciesByInsurer`, `getUserTransactions`, `getInsurerCustomers`, `getInsurerClaims`
 
 ---
 
-## 🚀 Local Setup
+## 🚀 Quick Start
 
 ### 1. Install Dependencies
 ```bash
@@ -106,11 +101,11 @@ NEXT_PUBLIC_IPFS_GATEWAY=https://gateway.pinata.cloud/ipfs/
 PINATA_JWT=your_pinata_jwt_here
 ```
 
-### 3. Run Blockchain, Tests, Deploy &amp; Seed
-Hardhat provides **300 accounts** (`#0`–`#49` free for manual testing; `#50`–`#299` seeded as **100 Patients**, **100 Doctors**, **50 Insurers**, and **100 Policies**).
+### 3. Start Blockchain, Test, Deploy &amp; Seed
+Hardhat initializes **300 accounts** (`#0`–`#49` free for manual testing; `#50`–`#299` seeded with **100 Patients**, **100 Doctors**, **50 Insurers**, and **100 Policies**).
 
 ```bash
-# Terminal 1 — Start local node
+# Terminal 1 — Local Ethereum node
 cd contracts && npx hardhat node
 
 # Terminal 2 — Test, deploy & seed
@@ -120,7 +115,7 @@ npx hardhat run scripts/deploy.js --network localhost
 npx hardhat run scripts/seed.js --network localhost
 ```
 
-### 4. Run Web App
+### 4. Start Web App
 ```bash
 # Terminal 3
 cd web
@@ -129,20 +124,20 @@ npm run lint && npm run build && npm run dev
 
 Connect MetaMask to **Hardhat Local** (`http://127.0.0.1:8545`, Chain ID `31337`), import any free account (`#0`–`#49`), and open [http://localhost:3000](http://localhost:3000).
 
-> **Note:** After restarting `npx hardhat node`, clear MetaMask's local nonce via **Settings → Developer tools → Delete activity and nonce data**.
+> **Tip:** After restarting `npx hardhat node`, clear MetaMask's cached nonce via **Settings → Developer tools → Delete activity and nonce data**.
 
 ---
 
-## 🔮 Future Prospects
+## 🔮 Roadmap
 
-1. **Embedded Wallets (Privy / Web3Auth) &amp; ERC-4337 Gasless Tx:** Let elderly and non-technical users log in via Google/Email OTP with zero MetaMask or gas setup.
-2. **ERC-721 NFT Insurance Policies:** Represent each purchased policy as a verifiable on-chain NFT.
-3. **ML Premium Estimation:** Predict personalized policy premiums from patient age and health profile.
+- **Embedded Wallets (Privy / Web3Auth) &amp; ERC-4337 Gasless Tx:** Zero-MetaMask Google/Email login for elderly patients.
+- **ERC-721 Policy NFTs:** Verifiable on-chain NFT certificates for purchased insurance policies.
+- **ML Premium Estimation:** Dynamic premium calculation based on age and health profile.
 
 ---
 
 <div align="center">
 
-Built by **Anwesha Roy** • [GitHub](https://github.com/anweshaaroy/ArogyaSutra)
+Built by **Anwesha Roy** • [anweshaaroy/ArogyaSutra](https://github.com/anweshaaroy/ArogyaSutra)
 
 </div>
