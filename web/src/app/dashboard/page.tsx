@@ -696,15 +696,15 @@ function PatientView({
           </p>
           <p>
             <span className="font-semibold text-slate-600">Email:</span>{" "}
-            <span className="font-medium text-slate-900">{user.email}</span>
+            <span className="font-bold text-slate-900">{user.email}</span>
           </p>
           <p>
             <span className="font-semibold text-slate-600">Age:</span>{" "}
-            <span className="font-medium text-slate-900">
+            <span className="font-bold text-slate-900">
               {user.age.toString()}
             </span>
           </p>
-          <p className="font-mono text-sm text-slate-800 break-all">
+          <p className="font-mono text-sm font-bold text-slate-900 break-all">
             <span className="font-semibold font-sans text-[15px] text-slate-600">
               Wallet ID:
             </span>{" "}
@@ -1199,9 +1199,9 @@ function DoctorView({ user }: { user: UserProfile }) {
           </p>
           <p>
             <span className="font-semibold text-slate-600">Email:</span>{" "}
-            <span className="font-medium text-slate-900">{user.email}</span>
+            <span className="font-bold text-slate-900">{user.email}</span>
           </p>
-          <p className="font-mono text-sm text-slate-800 break-all">
+          <p className="font-mono text-sm font-bold text-slate-900 break-all">
             <span className="font-semibold font-sans text-[15px] text-slate-600">
               Address:
             </span>{" "}
@@ -1587,9 +1587,9 @@ function InsurerView({ user }: { user: UserProfile }) {
           </p>
           <p>
             <span className="font-semibold text-slate-600">Email:</span>{" "}
-            <span className="font-medium text-slate-900">{user.email}</span>
+            <span className="font-bold text-slate-900">{user.email}</span>
           </p>
-          <p className="font-mono text-sm text-slate-800 break-all">
+          <p className="font-mono text-sm font-bold text-slate-900 break-all">
             <span className="font-semibold font-sans text-[15px] text-slate-600">
               Address:
             </span>{" "}
@@ -1600,10 +1600,11 @@ function InsurerView({ user }: { user: UserProfile }) {
 
       {/* Create New Insurance Policy */}
       <div className="bg-[#d9effc] border border-sky-200 rounded-xl shadow-sm p-6 space-y-4">
-        <h3 className="text-lg font-bold text-slate-800">
+        <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+          <ShieldCheck size={18} className="text-[#1b3b6f]" />
           Create New Insurance Policy
         </h3>
-        <form onSubmit={handleCreatePolicy} className="space-y-3 text-xs">
+        <form onSubmit={handleCreatePolicy} className="space-y-3 text-sm">
           <div>
             <label className="block font-semibold text-slate-700 mb-1">
               Policy Name
