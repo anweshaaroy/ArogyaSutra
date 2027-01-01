@@ -685,26 +685,27 @@ function PatientView({
 
       {/* Patient Profile */}
       <div className="bg-[#d9effc] border border-sky-200 rounded-xl shadow-sm p-6 space-y-2.5">
-        <h2 className="text-xl font-bold text-slate-800">
+        <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
+          <Users size={20} className="text-[#1b3b6f]" />
           Patient&apos;s Profile
         </h2>
         <div className="text-[15px] text-slate-700 space-y-1.5">
           <p>
-            <span className="font-semibold">Name:</span>{" "}
-            <span className="font-medium text-slate-900">{user.name}</span>
+            <span className="font-semibold text-slate-600">Name:</span>{" "}
+            <span className="font-bold text-slate-900">{user.name}</span>
           </p>
           <p>
-            <span className="font-semibold">Email:</span>{" "}
+            <span className="font-semibold text-slate-600">Email:</span>{" "}
             <span className="font-medium text-slate-900">{user.email}</span>
           </p>
-          <p className="font-semibold">
-            Age:{" "}
+          <p>
+            <span className="font-semibold text-slate-600">Age:</span>{" "}
             <span className="font-medium text-slate-900">
               {user.age.toString()}
             </span>
           </p>
           <p className="font-mono text-sm text-slate-800 break-all">
-            <span className="font-semibold font-sans text-[15px] text-slate-700">
+            <span className="font-semibold font-sans text-[15px] text-slate-600">
               Wallet ID:
             </span>{" "}
             {user.wallet}
@@ -893,7 +894,7 @@ function PatientView({
           </h3>
           <div className="space-y-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-sm font-semibold text-slate-700 mb-1">
                 Select Insurance Provider
               </label>
               <select
@@ -914,7 +915,7 @@ function PatientView({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-sm font-semibold text-slate-700 mb-1">
                 Select Insurance Policy
               </label>
               <select
@@ -1187,20 +1188,21 @@ function DoctorView({ user }: { user: UserProfile }) {
       </div>
 
       <div className="bg-[#d9effc] border border-sky-200 rounded-xl shadow-sm p-6 space-y-2.5">
-        <h2 className="text-xl font-bold text-slate-800">
+        <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
+          <Stethoscope size={20} className="text-[#1b3b6f]" />
           Doctor&apos;s Profile
         </h2>
         <div className="text-[15px] text-slate-700 space-y-1.5">
           <p>
-            <span className="font-semibold">Name:</span>{" "}
-            <span className="font-medium text-slate-900">{user.name}</span>
+            <span className="font-semibold text-slate-600">Name:</span>{" "}
+            <span className="font-bold text-slate-900">{user.name}</span>
           </p>
           <p>
-            <span className="font-semibold">Email:</span>{" "}
+            <span className="font-semibold text-slate-600">Email:</span>{" "}
             <span className="font-medium text-slate-900">{user.email}</span>
           </p>
           <p className="font-mono text-sm text-slate-800 break-all">
-            <span className="font-semibold font-sans text-[15px] text-slate-700">
+            <span className="font-semibold font-sans text-[15px] text-slate-600">
               Address:
             </span>{" "}
             {user.wallet}
@@ -1280,7 +1282,8 @@ function DoctorView({ user }: { user: UserProfile }) {
 
       {/* List of Transactions */}
       <div className="bg-[#d9effc] border border-sky-200 rounded-xl shadow-sm p-6 space-y-3">
-        <h3 className="text-lg font-bold text-slate-800">
+        <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+          <CreditCard size={18} className="text-[#1b3b6f]" />
           List of Transactions
         </h3>
         <div className="bg-white border border-slate-200 rounded-lg overflow-x-auto">
@@ -1573,20 +1576,21 @@ function InsurerView({ user }: { user: UserProfile }) {
       </div>
 
       <div className="bg-[#d9effc] border border-sky-200 rounded-xl shadow-sm p-6 space-y-2.5">
-        <h2 className="text-xl font-bold text-slate-800">
+        <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
+          <ShieldCheck size={20} className="text-[#1b3b6f]" />
           Insurer&apos;s Profile
         </h2>
         <div className="text-[15px] text-slate-700 space-y-1.5">
           <p>
-            <span className="font-semibold">Name:</span>{" "}
-            <span className="font-medium text-slate-900">{user.name}</span>
+            <span className="font-semibold text-slate-600">Name:</span>{" "}
+            <span className="font-bold text-slate-900">{user.name}</span>
           </p>
           <p>
-            <span className="font-semibold">Email:</span>{" "}
+            <span className="font-semibold text-slate-600">Email:</span>{" "}
             <span className="font-medium text-slate-900">{user.email}</span>
           </p>
           <p className="font-mono text-sm text-slate-800 break-all">
-            <span className="font-semibold font-sans text-[15px] text-slate-700">
+            <span className="font-semibold font-sans text-[15px] text-slate-600">
               Address:
             </span>{" "}
             {user.wallet}
