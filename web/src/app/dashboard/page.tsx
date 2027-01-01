@@ -294,13 +294,13 @@ function RecordsModal({
             <tbody className="divide-y divide-slate-100">
               {isLoading ? (
                 <tr>
-                  <td colSpan={7} className="px-3 py-4 text-center text-slate-400">
+                  <td colSpan={7} className="px-3 py-4 text-center text-slate-500">
                     Loading records...
                   </td>
                 </tr>
               ) : !records || records.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-3 py-4 text-center text-slate-400">
+                  <td colSpan={7} className="px-3 py-4 text-center text-slate-500">
                     No medical records yet.
                   </td>
                 </tr>
@@ -821,7 +821,7 @@ function PatientView({
               <tbody className="divide-y divide-slate-100">
                 {!authorizedDocs || authorizedDocs.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="px-4 py-3 text-center text-slate-400">
+                    <td colSpan={4} className="px-4 py-3 text-center text-slate-500">
                       No doctors authorized yet.
                     </td>
                   </tr>
@@ -983,7 +983,7 @@ function PatientView({
             <tbody className="divide-y divide-slate-100">
               {!txs || txs.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-4 text-center text-slate-400">
+                  <td colSpan={6} className="px-4 py-4 text-center text-slate-500">
                     No transactions yet.
                   </td>
                 </tr>
@@ -1230,7 +1230,7 @@ function DoctorView({ user }: { user: UserProfile }) {
             <tbody className="divide-y divide-slate-100">
               {!patients || patients.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-4 text-center text-slate-400">
+                  <td colSpan={5} className="px-4 py-4 text-center text-slate-500">
                     No patients have shared access with you yet.
                   </td>
                 </tr>
@@ -1299,7 +1299,7 @@ function DoctorView({ user }: { user: UserProfile }) {
             <tbody className="divide-y divide-slate-100">
               {!txs || txs.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="px-4 py-3 text-center text-slate-400">
+                  <td colSpan={4} className="px-4 py-3 text-center text-slate-500">
                     No transactions yet.
                   </td>
                 </tr>
@@ -1686,7 +1686,7 @@ function InsurerView({ user }: { user: UserProfile }) {
             <tbody className="divide-y divide-slate-100">
               {!policies || policies.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-3 text-center text-slate-400">
+                  <td colSpan={5} className="px-4 py-3 text-center text-slate-500">
                     No policies created yet.
                   </td>
                 </tr>
@@ -1726,7 +1726,7 @@ function InsurerView({ user }: { user: UserProfile }) {
             <tbody className="divide-y divide-slate-100">
               {!customers || customers.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="px-4 py-3 text-center text-slate-400">
+                  <td colSpan={4} className="px-4 py-3 text-center text-slate-500">
                     No customers yet.
                   </td>
                 </tr>
@@ -1779,7 +1779,7 @@ function InsurerView({ user }: { user: UserProfile }) {
             <tbody className="divide-y divide-slate-100">
               {!claims || claims.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-3 text-center text-slate-400">
+                  <td colSpan={7} className="px-4 py-3 text-center text-slate-500">
                     No claims submitted yet.
                   </td>
                 </tr>
