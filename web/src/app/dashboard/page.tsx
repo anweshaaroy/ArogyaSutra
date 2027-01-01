@@ -230,8 +230,8 @@ function RecordsModal({
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-      <div className="bg-white rounded-xl shadow-2xl w-full max-w-4xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+    <div className="fixed inset-0 bg-black/50 print:static print:bg-white print:p-0 flex items-center justify-center p-4 z-50">
+      <div className="bg-white rounded-xl shadow-2xl print:shadow-none print:max-w-full print:max-h-none w-full max-w-4xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between border-b border-slate-200 pb-3">
           <div className="flex items-center gap-2">
             <h3 className="text-xl font-bold text-slate-800">Medical Records</h3>
@@ -243,25 +243,29 @@ function RecordsModal({
           <button
             type="button"
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-700"
+            className="print:hidden text-slate-400 hover:text-slate-700"
           >
             <X size={20} />
           </button>
         </div>
 
-        <div className="text-sm text-slate-700 space-y-1">
+        <div className="text-[15px] text-slate-700 space-y-1.5">
           <p>
-            <span className="font-semibold">Patient Name:</span> {patient.name}
+            <span className="font-semibold">Patient Name:</span>{" "}
+            <span className="font-medium text-slate-900">{patient.name}</span>
           </p>
           <p>
-            <span className="font-semibold">Patient Email:</span> {patient.email}
+            <span className="font-semibold">Patient Email:</span>{" "}
+            <span className="font-medium text-slate-900">{patient.email}</span>
           </p>
           <p>
             <span className="font-semibold">Patient Age:</span>{" "}
-            {patient.age.toString()}
+            <span className="font-medium text-slate-900">
+              {patient.age.toString()}
+            </span>
           </p>
-          <p className="font-mono text-xs text-slate-500">
-            <span className="font-semibold font-sans text-slate-700 text-sm">
+          <p className="font-mono text-sm text-slate-800 break-all">
+            <span className="font-semibold font-sans text-slate-700 text-[15px]">
               Wallet ID:
             </span>{" "}
             {patient.wallet}
@@ -385,8 +389,8 @@ function QrCardModal({
   const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(qrPayload)}`;
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-      <div className="bg-white rounded-xl shadow-2xl w-full max-w-md p-6 space-y-4">
+    <div className="fixed inset-0 bg-black/50 print:static print:bg-white print:p-0 flex items-center justify-center p-4 z-50">
+      <div className="bg-white rounded-xl shadow-2xl print:shadow-none w-full max-w-md p-6 space-y-4">
         <div className="flex items-center justify-between border-b border-slate-200 pb-3">
           <h3 className="text-lg font-bold text-slate-800">
             My ArogyaSutra Health QR Card
@@ -394,7 +398,7 @@ function QrCardModal({
           <button
             type="button"
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-700"
+            className="print:hidden text-slate-400 hover:text-slate-700"
           >
             <X size={20} />
           </button>
@@ -411,15 +415,15 @@ function QrCardModal({
               className="mx-auto"
             />
           </div>
-          <div className="text-sm text-slate-800 space-y-1">
-            <p className="font-bold text-base">{user.name}</p>
+          <div className="text-[15px] text-slate-800 space-y-1">
+            <p className="font-bold text-lg">{user.name}</p>
             <p>{user.email}</p>
             <p>Age: {user.age.toString()}</p>
-            <p className="font-mono text-xs text-slate-500 break-all">
+            <p className="font-mono text-sm text-slate-700 break-all pt-1">
               {user.wallet}
             </p>
           </div>
-          <p className="text-xs text-slate-600">
+          <p className="text-sm text-slate-600">
             Show this QR card at any hospital for quick identification.
           </p>
         </div>
@@ -654,6 +658,7 @@ function PatientView({
 
   return (
     <div className="space-y-6">
+      <div className={showRecords || showQrCard ? "space-y-6 print:hidden" : "space-y-6"}>
       <TxBanner isConfirmed={isConfirmed} errorText={displayError} />
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -683,7 +688,7 @@ function PatientView({
         <h2 className="text-xl font-bold text-slate-800">
           Patient&apos;s Profile
         </h2>
-        <div className="text-sm text-slate-700 space-y-1.5">
+        <div className="text-[15px] text-slate-700 space-y-1.5">
           <p>
             <span className="font-semibold">Name:</span>{" "}
             <span className="font-medium text-slate-900">{user.name}</span>
@@ -692,14 +697,14 @@ function PatientView({
             <span className="font-semibold">Email:</span>{" "}
             <span className="font-medium text-slate-900">{user.email}</span>
           </p>
-          <p>
-            <span className="font-semibold">Age:</span>{" "}
+          <p className="font-semibold">
+            Age:{" "}
             <span className="font-medium text-slate-900">
               {user.age.toString()}
             </span>
           </p>
-          <p className="font-mono text-xs text-slate-600">
-            <span className="font-semibold font-sans text-sm text-slate-700">
+          <p className="font-mono text-sm text-slate-800 break-all">
+            <span className="font-semibold font-sans text-[15px] text-slate-700">
               Wallet ID:
             </span>{" "}
             {user.wallet}
@@ -1041,6 +1046,7 @@ function PatientView({
           </table>
         </div>
       </div>
+      </div>
 
       {showRecords && (
         <RecordsModal patient={user} onClose={() => setShowRecords(false)} />
@@ -1159,6 +1165,7 @@ function DoctorView({ user }: { user: UserProfile }) {
 
   return (
     <div className="space-y-6">
+      <div className={viewingPatient ? "space-y-6 print:hidden" : "space-y-6"}>
       <TxBanner isConfirmed={isConfirmed} errorText={displayError} />
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -1183,15 +1190,17 @@ function DoctorView({ user }: { user: UserProfile }) {
         <h2 className="text-xl font-bold text-slate-800">
           Doctor&apos;s Profile
         </h2>
-        <div className="text-sm text-slate-700 space-y-1.5">
+        <div className="text-[15px] text-slate-700 space-y-1.5">
           <p>
-            <span className="font-semibold">Name:</span> {user.name}
+            <span className="font-semibold">Name:</span>{" "}
+            <span className="font-medium text-slate-900">{user.name}</span>
           </p>
           <p>
-            <span className="font-semibold">Email:</span> {user.email}
+            <span className="font-semibold">Email:</span>{" "}
+            <span className="font-medium text-slate-900">{user.email}</span>
           </p>
-          <p className="font-mono text-xs text-slate-600">
-            <span className="font-semibold font-sans text-sm text-slate-700">
+          <p className="font-mono text-sm text-slate-800 break-all">
+            <span className="font-semibold font-sans text-[15px] text-slate-700">
               Address:
             </span>{" "}
             {user.wallet}
@@ -1314,6 +1323,7 @@ function DoctorView({ user }: { user: UserProfile }) {
             </tbody>
           </table>
         </div>
+      </div>
       </div>
 
       {/* Diagnose Modal */}
@@ -1541,6 +1551,7 @@ function InsurerView({ user }: { user: UserProfile }) {
 
   return (
     <div className="space-y-6">
+      <div className={viewingCustomer ? "space-y-6 print:hidden" : "space-y-6"}>
       <TxBanner isConfirmed={isConfirmed} errorText={displayError} />
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -1565,15 +1576,17 @@ function InsurerView({ user }: { user: UserProfile }) {
         <h2 className="text-xl font-bold text-slate-800">
           Insurer&apos;s Profile
         </h2>
-        <div className="text-sm text-slate-700 space-y-1.5">
+        <div className="text-[15px] text-slate-700 space-y-1.5">
           <p>
-            <span className="font-semibold">Name:</span> {user.name}
+            <span className="font-semibold">Name:</span>{" "}
+            <span className="font-medium text-slate-900">{user.name}</span>
           </p>
           <p>
-            <span className="font-semibold">Email:</span> {user.email}
+            <span className="font-semibold">Email:</span>{" "}
+            <span className="font-medium text-slate-900">{user.email}</span>
           </p>
-          <p className="font-mono text-xs text-slate-600">
-            <span className="font-semibold font-sans text-sm text-slate-700">
+          <p className="font-mono text-sm text-slate-800 break-all">
+            <span className="font-semibold font-sans text-[15px] text-slate-700">
               Address:
             </span>{" "}
             {user.wallet}
@@ -1818,6 +1831,7 @@ function InsurerView({ user }: { user: UserProfile }) {
             </tbody>
           </table>
         </div>
+      </div>
       </div>
 
       {viewingCustomer && (
